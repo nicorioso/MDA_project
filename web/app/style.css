@@ -18,3 +18,11 @@ footer{font-size:.875rem;color:#485b69}.reply{margin-top:14px}
 article img, .person img { flex-shrink: 0; object-fit: cover; }
 .prose { white-space: pre-wrap; overflow-wrap: anywhere; }
 main, article > a { min-width: 0; overflow-wrap: anywhere; }
+.default-avatar {
+  flex-shrink: 0;
+  border: 1px solid #aab8c0;
+  background:
+    radial-gradient(circle at 50% 34%, #485b69 0 16%, transparent 17%),
+    radial-gradient(ellipse at 50% 97%, #485b69 0 37%, transparent 38%),
+    #cbdce5;
+}

@@ -14,18 +14,33 @@ app.Use(async (context, next) =>
 
 app.MapGet("/wall", async (StoryDb db, CancellationToken ct) =>
 {
+    var posts = await db.CharacterPosts.AsNoTracking().Include(item => item.Author).ToListAsync(ct);
+    var threads = posts.Select(item => item.ToPublicThread()).ToList();
     var story = await ReadStory(db, ct);
-    return story is null ? Array.Empty<ThreadView>() : new[] { story.ToPublicThread() };
+    if (story is not null) threads.Add(await ProjectStory(db, story, ct));
+    return threads.OrderByDescending(item => item.NarrativeAt)
+        .ThenBy(item => item.Slug, StringComparer.Ordinal).ToArray();
 });
 app.MapGet("/threads/{slug}", async (string slug, StoryDb db, CancellationToken ct) =>
 {
-    var story = slug == Story.Slug ? await ReadStory(db, ct) : null;
-    return story is null ? Results.NotFound() : Results.Ok(story.ToPublicThread());
+    if (slug == Story.Slug)
+    {
+        var story = await ReadStory(db, ct);
+        return story is null ? Results.NotFound() : Results.Ok(await ProjectStory(db, story, ct));
+    }
+
+    var post = await db.CharacterPosts.AsNoTracking().Include(item => item.Author)
+        .SingleOrDefaultAsync(item => item.Slug == slug, ct);
+    return post is null ? Results.NotFound() : Results.Ok(post.ToPublicThread());
 });
-app.MapGet("/characters", () => Character.All);
-app.MapGet("/characters/{id}", (string id) =>
+app.MapGet("/characters", async (StoryDb db, CancellationToken ct) =>
+    await db.Characters.OrderBy(person => person.Id == Character.ThomasId ? 0 :
+            person.Id == Character.CharlotteId ? 1 : 2).ThenBy(person => person.Name).ThenBy(person => person.Id)
+        .Select(person => new CharacterView(person.Id, person.Name)).ToListAsync(ct));
+app.MapGet("/characters/{id}", async (string id, StoryDb db, CancellationToken ct) =>
 {
-    var character = Character.All.SingleOrDefault(person => person.Id == id);
+    var character = await db.Characters.Where(person => person.Id == id)
+        .Select(person => new CharacterProfile(person.Id, person.Name, person.Biography)).SingleOrDefaultAsync(ct);
     return character is null ? Results.NotFound() : Results.Ok(character);
 });
 app.MapGet("/clippings/{slug}", async (string slug, StoryDb db, CancellationToken ct) =>
@@ -38,3 +53,11 @@ app.Run();
 
 static Task<Story?> ReadStory(StoryDb db, CancellationToken ct) =>
     db.Stories.AsNoTracking().SingleOrDefaultAsync(story => story.Id == Story.FirstStory, ct);
+
+
+static async Task<ThreadView> ProjectStory(StoryDb db, Story story, CancellationToken ct)
+{
+    var cast = await db.Characters.Where(person => person.Id == Character.ThomasId || person.Id == Character.CharlotteId)
+        .ToDictionaryAsync(person => person.Id, person => person.ToPublic(), ct);
+    return story.ToPublicThread(cast[Character.ThomasId], cast[Character.CharlotteId]);
+}

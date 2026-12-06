@@ -1,6 +1,6 @@
-# Página MDA · MDA-003
+# Página MDA · MDA-004.1
 
-Historia local de Thomas Thompson y Charlotte Collins. El panel privado publica y habilita contenido. La API consulta PostgreSQL y devuelve proyecciones públicas. Next.js presenta el muro, el hilo, los perfiles básicos y la página del recorte.
+Historia local de Thomas Thompson y Charlotte Collins. El panel privado publica y habilita contenido. La API consulta PostgreSQL y devuelve proyecciones públicas. Next.js presenta el muro, el hilo, los perfiles de personajes y la página del recorte.
 
 ## Versiones
 
@@ -71,6 +71,9 @@ GRANT CONNECT ON DATABASE mda TO mda_editor, mda_reader;
 GRANT USAGE ON SCHEMA public TO mda_editor, mda_reader;
 GRANT SELECT, INSERT, UPDATE ON TABLE public."Stories" TO mda_editor;
 GRANT SELECT ON TABLE public."Stories" TO mda_reader;
+GRANT SELECT, INSERT, UPDATE ON TABLE public."Characters" TO mda_editor;
+GRANT SELECT, INSERT ON TABLE public."CharacterPosts" TO mda_editor;
+GRANT SELECT ON TABLE public."Characters", public."CharacterPosts" TO mda_reader;
 \q
 ```
 
@@ -85,6 +88,7 @@ read -rsp 'Cadena Npgsql del editor (Host=127.0.0.1;Port=55432;Database=mda;User
 printf '\n'
 export ConnectionStrings__Mda
 export Editor__Username=autor
+export PublicSiteUrl=http://127.0.0.1:5100
 read -rsp 'Contraseña del panel editorial local: ' Editor__Password
 printf '\n'
 export Editor__Password
@@ -110,6 +114,14 @@ MDA_API_URL=http://127.0.0.1:5101 npm run start -- --hostname 127.0.0.1 --port 5
 ```
 
 El inicio de sesión del panel está en `http://127.0.0.1:5102/Login`. El sitio público abre en `http://127.0.0.1:5100`.
+
+## Gestionar personajes
+
+En el panel, abre **Gestionar personajes**. Puedes crear un perfil o seleccionar uno de la lista para editarlo. Cada perfil tiene una ruta pública estable que puedes consultar debajo del formulario. El nombre visible admite hasta 80 caracteres y la biografía hasta 500.
+
+Para publicar como un personaje nuevo, regresa al panel, selecciónalo en **Nueva publicación** y elige una fecha narrativa de octubre de 2007. Al guardar, el panel confirma la publicación, enlaza a su hilo público y actualiza el listado editorial. El listado y el muro muestran primero las publicaciones con fecha narrativa más reciente. El muro también enlaza al perfil del autor.
+
+Para una base existente de MDA-003, aplica la migración con el administrador y ejecuta los permisos de las tablas nuevas antes de iniciar la API y el panel. La migración incorpora a Thomas y Charlotte con sus identificadores históricos. Sus biografías quedan vacías hasta que se editen desde el panel.
 
 ## Verificar la historia
 

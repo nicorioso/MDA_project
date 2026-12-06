@@ -22,6 +22,69 @@ namespace Mda.Core.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Mda.Core.Character", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Biography")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Characters");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = "thomas",
+                            Biography = "",
+                            Name = "Thomas Thompson"
+                        },
+                        new
+                        {
+                            Id = "charlotte",
+                            Biography = "",
+                            Name = "Charlotte Collins"
+                        });
+                });
+
+            modelBuilder.Entity("Mda.Core.CharacterPost", b =>
+                {
+                    b.Property<string>("Slug")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("CharacterId")
+                        .IsRequired()
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("NarrativeAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Slug");
+
+                    b.HasIndex("CharacterId");
+
+                    b.ToTable("CharacterPosts");
+                });
+
             modelBuilder.Entity("Mda.Core.Story", b =>
                 {
                     b.Property<int>("Id")
@@ -64,6 +127,17 @@ namespace Mda.Core.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Stories");
+                });
+
+            modelBuilder.Entity("Mda.Core.CharacterPost", b =>
+                {
+                    b.HasOne("Mda.Core.Character", "Author")
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Author");
                 });
 #pragma warning restore 612, 618
         }

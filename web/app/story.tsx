@@ -17,7 +17,11 @@ export function NarrativeTime({ value }: { value: string }) {
 }
 
 export function Avatar({ character, size = 52 }: { character: Character; size?: number }) {
-  return <Image src={`/${character.id}.jpg`} alt="" width={size} height={size} />;
+  if (character.id === "thomas" || character.id === "charlotte") {
+    return <Image src={`/${character.id}.jpg`} alt="" width={size} height={size} />;
+  }
+
+  return <span className="default-avatar" style={{ width: size, height: size }} aria-hidden="true" />;
 }
 
 export function CharacterLink({ character }: { character: Character }) {

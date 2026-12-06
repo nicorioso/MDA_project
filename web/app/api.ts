@@ -2,6 +2,7 @@ import "server-only";
 import { notFound } from "next/navigation";
 
 export type Character = { id: string; name: string };
+export type CharacterProfile = Character & { biography: string };
 export type Reply = {
   author: Character;
   text: string;

@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { get, type Character, type Thread } from "../../api";
+import { get, type CharacterProfile, type Thread } from "../../api";
 import { Avatar } from "../../story";
 
 export default async function CharacterPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [character, threads] = await Promise.all([
-    get<Character>(`/characters/${encodeURIComponent(id)}`),
+    get<CharacterProfile>(`/characters/${encodeURIComponent(id)}`),
     get<Thread[]>("/wall"),
   ]);
-  const thread = threads.find(item => item.author.id === id || item.reply?.author.id === id);
+  const activity = threads.filter(item => item.author.id === id || item.reply?.author.id === id);
 
   return (
     <>
@@ -16,11 +16,16 @@ export default async function CharacterPage({ params }: { params: Promise<{ id: 
       <h1>{character.name}</h1>
       <article>
         <Avatar character={character} />
-        {thread && (
-          <Link href={`/hilos/${thread.slug}`}>
-            {thread.author.id === id ? thread.text : "Respuesta en el hilo de Thomas"}
-          </Link>
-        )}
+        <div className="copy">
+          {character.biography && <p className="prose">{character.biography}</p>}
+          {activity.map(thread => (
+            <p key={thread.slug}>
+              <Link href={`/hilos/${thread.slug}`}>
+                {thread.author.id === id ? thread.text : thread.reply?.text}
+              </Link>
+            </p>
+          ))}
+        </div>
       </article>
     </>
   );
