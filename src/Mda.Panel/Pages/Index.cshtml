@@ -1,121 +1,129 @@
-@page
+@page "{section:regex(^recortes$)?}"
 @model Mda.Panel.Pages.IndexModel
-<!doctype html>
-<html lang="es-CO">
-<head>
-    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Panel editorial · MDA</title>
-    <style>
-        body { max-width: 48rem; margin: 2rem auto; padding: 0 1rem; background: #dbe5e8; color: #202f3d; font: 1rem Verdana, sans-serif; }
-        section { border: 1px solid #9eb1bd; background: #fffdf7; padding: 1rem; margin: 1rem 0; }
-        input, button, textarea, select { font: inherit; }
-        .publication-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-        .publications li + li { margin-top: 1rem; }
-        textarea { box-sizing: border-box; display: block; width: 100%; min-height: 5rem; }
-    </style>
-</head>
-<body>
-<main>
-    <h1>Panel editorial</h1>
-    <p><a asp-page="/Characters">Gestionar personajes</a></p>
-    <form method="post" asp-page-handler="Logout"><button>Cerrar sesión</button></form>
-    <div asp-validation-summary="All" role="alert"></div>
+@{
+    Layout = "_EditorialLayout";
+    var isClippings = string.Equals(RouteData.Values["section"] as string, "recortes", StringComparison.OrdinalIgnoreCase);
+    ViewData["Title"] = isClippings ? "Recortes" : "Publicaciones";
+}
+<header class="page-heading">
+    <h1>@ViewData["Title"]</h1>
+    <p>@(isClippings ? "Prepara el recorte y decide cuándo aparece en el sitio público." : "Escribe desde la voz de un personaje y revisa lo que aparece en el muro.")</p>
+</header>
+
+<div asp-validation-summary="All" class="feedback" role="alert"></div>
+
+@if (isClippings)
+{
+    <partial name="_Clippings" model="Model.Current" />
+}
+else
+{
+    var isPublishError = HttpMethods.IsPost(Request.Method) && Request.Query["handler"] == "Publish";
+    var selectedCharacter = isPublishError ? Request.Form["character"].ToString() : "";
+    var narrativeAt = isPublishError ? Request.Form["narrativeAt"].ToString() : "2007-10-18T16:42";
+    var publicationText = isPublishError ? Request.Form["text"].ToString()
+        : Model.Current is null ? "¿Alguien se apunta a pasar por la biblioteca?" : "";
+
     @if (Model.PublishedSlug is { } publishedSlug)
     {
-        <p role="status">Publicación guardada. <a href="@Model.PublicThreadUrl(publishedSlug)">Ver en el sitio público</a></p>
+        <p class="feedback success" role="status">
+            <strong>Publicación guardada.</strong>
+            <a href="@Model.PublicThreadUrl(publishedSlug)">Ver en el sitio público</a>
+        </p>
     }
-    <section>
-        <h2>Nueva publicación</h2>
-        <form method="post" asp-page-handler="Publish">
-            <p>
-                <label>Personaje
-                    <select name="character" required>
-                        <option value="">Selecciona</option>
+    <div class="columns">
+        <section class="card" aria-labelledby="new-publication">
+            <h2 id="new-publication">Nueva publicación</h2>
+            <form class="editor-form" method="post" asp-page-handler="Publish">
+                <div class="field">
+                    <label for="character">Personaje</label>
+                    <select id="character" name="character" required>
+                        <option value="">Selecciona un personaje</option>
                         @foreach (var character in Model.Characters)
                         {
-                            <option value="@character.Id">@character.Name</option>
+                            <option value="@character.Id" selected="@(character.Id == selectedCharacter)">@character.Name</option>
                         }
                     </select>
-                </label>
-            </p>
-            <p><label>Fecha narrativa <input type="datetime-local" name="narrativeAt" value="2007-10-18T16:42" min="2007-10-01T00:00" max="2007-10-31T23:59" required></label></p>
-            <p><label>Publicación <textarea name="text" maxlength="1000" required>@(Model.Current is null ? "¿Alguien se apunta a pasar por la biblioteca?" : "")</textarea></label></p>
-            <button>Publicar</button>
-        </form>
-    </section>
-    <section aria-labelledby="publications-title">
-        <h2 id="publications-title">Publicaciones del muro</h2>
-        @if (Model.Publications.Count == 0)
-        {
-            <p>Todavía no hay publicaciones.</p>
-        }
-        else
-        {
-            <ul class="publications">
-                @foreach (var publication in Model.Publications)
-                {
-                    <li>
-                        <strong>@publication.Author</strong> · <time datetime="@publication.NarrativeAt.ToString("s")">@publication.NarrativeAt.ToString("dd/MM/yyyy HH:mm")</time>
-                        <p class="publication-text">@publication.Text</p>
-                        <a href="@Model.PublicThreadUrl(publication.Slug)">Ver publicación de @publication.Author</a>
-                    </li>
-                }
-            </ul>
-        }
-    </section>
+                </div>
+                <div class="field">
+                    <label for="narrative-at">Fecha narrativa</label>
+                    <input id="narrative-at" type="datetime-local" name="narrativeAt" value="@narrativeAt"
+                           min="2007-10-01T00:00" max="2007-10-31T23:59" required aria-describedby="narrative-help">
+                    <small id="narrative-help">Octubre de 2007</small>
+                </div>
+                <div class="field">
+                    <label for="publication-text">Texto de la publicación</label>
+                    <textarea id="publication-text" name="text" maxlength="1000" required>@publicationText</textarea>
+                </div>
+                <button class="button primary">Publicar</button>
+            </form>
+        </section>
+        <section class="card" aria-labelledby="publications-title">
+            <h2 id="publications-title">Publicaciones del muro</h2>
+            @if (Model.Publications.Count == 0)
+            {
+                <p class="muted">Todavía no hay publicaciones.</p>
+            }
+            else
+            {
+                <ul class="rows">
+                    @foreach (var publication in Model.Publications)
+                    {
+                        <li>
+                            <div class="row-heading">
+                                <strong>@publication.Author</strong>
+                                <time datetime="@publication.NarrativeAt.ToString("s")">@publication.NarrativeAt.ToString("dd/MM/yyyy · HH:mm")</time>
+                            </div>
+                            <p class="prose">@publication.Text</p>
+                            <a href="@Model.PublicThreadUrl(publication.Slug)">Ver publicación de @publication.Author</a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
     @if (Model.Current is { } story)
     {
-        <section>
-            <h2>Hilo publicado</h2>
-            <p>@story.ThreadText</p>
+        <section class="card story" aria-labelledby="story-title">
+            <h2 id="story-title">Hilo de la biblioteca</h2>
+            <p class="prose">@story.ThreadText</p>
             @if (story.ReplyPublishedAt is null)
             {
-                <form method="post" asp-page-handler="Reply">
-                    <p><label>Personaje <select name="character" required><option value="">Selecciona</option><option value="charlotte">@Model.CharlotteName</option></select></label></p>
-                    <p><label>Fecha narrativa <input type="datetime-local" name="narrativeAt" value="2007-10-18T17:16" min="@story.NarrativeAt.ToString("yyyy-MM-ddTHH:mm")" max="2007-10-31T23:59" required></label></p>
-                    <p><label>Respuesta <textarea name="text" maxlength="1000" required>Encontré esto en el tablón.</textarea></label></p>
-                    <button>Publicar respuesta</button>
+                <form class="editor-form" method="post" asp-page-handler="Reply">
+                    <div class="field">
+                        <label for="reply-character">Personaje</label>
+                        <select id="reply-character" name="character" required><option value="">Selecciona un personaje</option><option value="charlotte">@Model.CharlotteName</option></select>
+                    </div>
+                    <div class="field">
+                        <label for="reply-date">Fecha narrativa de la respuesta</label>
+                        <input id="reply-date" type="datetime-local" name="narrativeAt" value="2007-10-18T17:16"
+                               min="@story.NarrativeAt.ToString("yyyy-MM-ddTHH:mm")" max="2007-10-31T23:59" required>
+                    </div>
+                    <div class="field">
+                        <label for="reply-text">Respuesta</label>
+                        <textarea id="reply-text" name="text" maxlength="1000" required>Encontré esto en el tablón.</textarea>
+                    </div>
+                    <button class="button primary">Publicar respuesta</button>
                 </form>
             }
             else
             {
-                <p><strong>@Model.CharlotteName</strong> · @story.ReplyText</p>
+                <p class="prose"><strong>@Model.CharlotteName</strong> · @story.ReplyText</p>
             }
             @if (story.LikedAt is null)
             {
-                <form method="post" asp-page-handler="Like">
-                    <p><label>Personaje <select name="character" required><option value="">Selecciona</option><option value="charlotte">@Model.CharlotteName</option></select></label></p>
-                    <button>Añadir Me gusta</button>
+                <form class="editor-form story-action" method="post" asp-page-handler="Like">
+                    <div class="field">
+                        <label for="like-character">Personaje que da Me gusta</label>
+                        <select id="like-character" name="character" required><option value="">Selecciona un personaje</option><option value="charlotte">@Model.CharlotteName</option></select>
+                    </div>
+                    <button class="button">Añadir Me gusta</button>
                 </form>
             }
             else
             {
-                <p>1 Me gusta · @Model.CharlotteName</p>
-            }
-        </section>
-        <section>
-            <h2>@Story.ClippingTitle</h2>
-            @if (story.RevealedAt is null)
-            {
-                <form method="post" asp-page-handler="SaveClipping">
-                    <p><label>Texto del recorte <textarea name="text" maxlength="5000" required>@(story.ClippingText ?? "La biblioteca cierra antes de lo previsto\n\nEl aviso del tablón anunciaba el cierre a las seis. A las cinco, la puerta ya estaba cerrada.\n\nEl personal informó que el horario habitual se retomaría el viernes.")</textarea></label></p>
-                    <button>Guardar borrador</button>
-                </form>
-                @if (story.ClippingText is not null)
-                {
-                    <p>Borrador guardado.</p>
-                    @if (story.ReplyPublishedAt.HasValue)
-                    {
-                        <form method="post" asp-page-handler="Reveal"><button>Habilitar recorte guardado</button></form>
-                    }
-                }
-            }
-            else
-            {
-                <p>Recorte habilitado.</p>
-                <p>@story.ClippingText</p>
+                <p class="muted">1 Me gusta · @Model.CharlotteName</p>
             }
         </section>
     }
-</main>
-</body>
-</html>
+}

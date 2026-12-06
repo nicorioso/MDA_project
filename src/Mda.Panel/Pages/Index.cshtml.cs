@@ -94,7 +94,7 @@ public sealed class IndexModel(StoryDb db, IConfiguration configuration) : PageM
         {
             edit(Current);
             await db.SaveChangesAsync(ct);
-            return RedirectToPage();
+            return RedirectToPage(new { section = RouteData.Values["section"] });
         }
         catch (StoryRuleException error)
         {

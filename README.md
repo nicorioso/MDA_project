@@ -1,4 +1,4 @@
-# Página MDA · MDA-004.1
+# Página MDA · MDA-004.2
 
 Historia local de Thomas Thompson y Charlotte Collins. El panel privado publica y habilita contenido. La API consulta PostgreSQL y devuelve proyecciones públicas. Next.js presenta el muro, el hilo, los perfiles de personajes y la página del recorte.
 
@@ -117,9 +117,9 @@ El inicio de sesión del panel está en `http://127.0.0.1:5102/Login`. El sitio 
 
 ## Gestionar personajes
 
-En el panel, abre **Gestionar personajes**. Puedes crear un perfil o seleccionar uno de la lista para editarlo. Cada perfil tiene una ruta pública estable que puedes consultar debajo del formulario. El nombre visible admite hasta 80 caracteres y la biografía hasta 500.
+En el panel, abre **Personajes**. Usa **Crear personaje** para agregar un perfil o **Editar** junto al nombre del perfil que quieres cambiar. Cada perfil tiene una ruta pública estable que puedes consultar debajo del formulario. El nombre visible admite hasta 80 caracteres y la biografía hasta 500.
 
-Para publicar como un personaje nuevo, regresa al panel, selecciónalo en **Nueva publicación** y elige una fecha narrativa de octubre de 2007. Al guardar, el panel confirma la publicación, enlaza a su hilo público y actualiza el listado editorial. El listado y el muro muestran primero las publicaciones con fecha narrativa más reciente. El muro también enlaza al perfil del autor.
+Para publicar como un personaje nuevo, abre **Publicaciones**, selecciónalo en **Nueva publicación** y elige una fecha narrativa de octubre de 2007. Al guardar, el panel confirma la publicación, enlaza a su hilo público y actualiza el listado editorial. El listado y el muro muestran primero las publicaciones con fecha narrativa más reciente. El muro también enlaza al perfil del autor.
 
 Para una base existente de MDA-003, aplica la migración con el administrador y ejecuta los permisos de las tablas nuevas antes de iniciar la API y el panel. La migración incorpora a Thomas y Charlotte con sus identificadores históricos. Sus biografías quedan vacías hasta que se editen desde el panel.
 
@@ -127,14 +127,14 @@ Para una base existente de MDA-003, aplica la migración con el administrador y 
 
 1. En el panel, inicia sesión, selecciona a Thomas y publica el hilo con la fecha narrativa de octubre de 2007. Selecciona a Charlotte para publicar la respuesta y añadir el «Me gusta».
 2. En una sesión anónima, abre el muro, entra al hilo y visita ambos perfiles. Comprueba que la fecha visible corresponde a 2007. Desde esa sesión, el panel debe solicitar autenticación.
-3. En el panel, guarda el texto del recorte como borrador. Deja la respuesta publicada. El hilo debe mostrar la respuesta de Charlotte sin enlace, y las dos consultas directas deben devolver 404.
+3. En el panel, abre **Recortes** y selecciona **Guardar borrador**. Confirma que el estado es **Borrador**. Deja la respuesta publicada. El hilo debe mostrar la respuesta de Charlotte sin enlace, y las dos consultas directas deben devolver 404.
 
    ```bash
    curl -i http://127.0.0.1:5101/clippings/recorte-del-jueves
    curl -i http://127.0.0.1:5100/recortes/recorte-del-jueves
    ```
 
-4. Habilita el borrador guardado en el panel. Vuelve a solicitar el hilo público sin recompilar ni reiniciar los procesos. Sigue el enlace «Recorte del jueves» y repite ambas consultas. Deben devolver 200.
-5. Repite el recorrido a 1280 px y 390 px. En móvil, accede a los perfiles desde el encabezado «Personajes».
+4. En **Visibilidad pública**, selecciona **Habilitar recorte guardado** y confirma que el estado cambia a **Habilitado**. Vuelve a solicitar el hilo público sin recompilar ni reiniciar los procesos. Sigue el enlace «Recorte del jueves» y repite ambas consultas. Deben devolver 200.
+5. Revisa las tres vistas del panel a 1280 px y 390 px. Usa Tab para comprobar el foco visible y el enlace **Ir al contenido**. Prueba los errores de los campos en **Personajes**. En el sitio público móvil, accede a los perfiles desde el encabezado **Personajes**.
 
 La fecha narrativa se almacena como hora del cómic sin zona horaria. Las operaciones editoriales registran sus instantes reales en UTC. Una solicitud nueva al sitio consulta la API sin reutilizar respuestas anteriores.

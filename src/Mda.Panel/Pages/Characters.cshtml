@@ -1,52 +1,49 @@
 @page "{id?}"
 @model Mda.Panel.Pages.CharactersModel
-<!doctype html>
-<html lang="es-CO">
-<head>
-    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Personajes · Panel editorial</title>
-    <style>
-        body { max-width: 48rem; margin: 2rem auto; padding: 0 1rem; background: #dbe5e8; color: #202f3d; font: 1rem Verdana, sans-serif; }
-        section { border: 1px solid #9eb1bd; background: #fffdf7; padding: 1rem; margin: 1rem 0; }
-        label, input, textarea, .field-validation-error { display: block; }
-        input, textarea, button { font: inherit; }
-        input, textarea { box-sizing: border-box; width: 100%; }
-        textarea { min-height: 5rem; }
-        .field-validation-error { color: #8d1c13; }
-    </style>
-</head>
-<body>
-<main>
-    <a asp-page="/Index">Volver al panel editorial</a>
+@{
+    Layout = "_EditorialLayout";
+    ViewData["Title"] = "Personajes";
+}
+<header class="page-heading">
     <h1>Personajes</h1>
-    <section>
-        <ul>
+    <p>Administra los nombres y las biografías que aparecen en el sitio público.</p>
+</header>
+<div class="columns">
+    <section class="card" aria-labelledby="characters-title">
+        <header class="card-heading">
+            <h2 id="characters-title">Lista de personajes</h2>
+            <a class="button" asp-page="/Characters" asp-route-id="">Crear personaje</a>
+        </header>
+        <ul class="rows">
             @foreach (var character in Model.Characters)
             {
-                <li><a asp-page="/Characters" asp-route-id="@character.Id">@character.Name</a></li>
+                <li class="row-heading">
+                    <strong>@character.Name</strong>
+                    <a asp-page="/Characters" asp-route-id="@character.Id"
+                       aria-label="Editar a @character.Name"
+                       aria-current="@(Model.EditingId == character.Id ? "page" : null)">Editar</a>
+                </li>
             }
         </ul>
-        <a asp-page="/Characters" asp-route-id="">Crear personaje</a>
     </section>
-    <section>
-        <h2>@(Model.EditingId is null ? "Crear personaje" : "Editar personaje")</h2>
-        <form method="post" asp-page="/Characters" asp-route-id="@Model.EditingId">
-            <p>
+    <section class="card" aria-labelledby="character-form-title">
+        <h2 id="character-form-title">@(Model.EditingId is null ? "Crear personaje" : "Editar personaje")</h2>
+        <form class="editor-form" method="post" asp-page="/Characters" asp-route-id="@Model.EditingId">
+            <div class="field">
                 <label asp-for="Input.Name">Nombre visible</label>
                 <input asp-for="Input.Name" maxlength="@Character.NameLimit" required aria-describedby="name-error">
                 <span asp-validation-for="Input.Name" id="name-error" role="alert"></span>
-            </p>
-            <p>
+            </div>
+            <div class="field">
                 <label asp-for="Input.Biography">Biografía breve</label>
                 <textarea asp-for="Input.Biography" maxlength="@Character.BiographyLimit" required aria-describedby="bio-error"></textarea>
                 <span asp-validation-for="Input.Biography" id="bio-error" role="alert"></span>
-            </p>
-            <button>Guardar personaje</button>
+            </div>
+            <button class="button primary">Guardar personaje</button>
         </form>
         @if (Model.EditingId is { } id)
         {
-            <p>Ruta del perfil público <code>/personajes/@id</code></p>
+            <p class="profile-route muted">Ruta del perfil público <code>/personajes/@id</code></p>
         }
     </section>
-</main>
-</body>
-</html>
+</div>

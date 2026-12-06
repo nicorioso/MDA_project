@@ -1,0 +1,60 @@
+@model Story?
+@if (Model is not { } story)
+{
+    <section class="card">
+        <h2>Recorte del jueves</h2>
+        <p class="muted">Publica el hilo de Thomas para preparar el recorte.</p>
+        <a asp-page="/Index" asp-route-section="">Ir a Publicaciones</a>
+    </section>
+}
+else
+{
+    var enabled = story.RevealedAt.HasValue;
+    <div class="columns">
+        <section class="card" aria-labelledby="clipping-title">
+            <header class="card-heading">
+                <h2 id="clipping-title">@Story.ClippingTitle</h2>
+                <span class="status @(enabled ? "enabled" : "draft")">@(enabled ? "Habilitado" : "Borrador")</span>
+            </header>
+            @if (enabled)
+            {
+                <p class="prose">@story.ClippingText</p>
+            }
+            else
+            {
+                <form class="editor-form" method="post" asp-page-handler="SaveClipping">
+                    <div class="field">
+                        <label for="clipping-text">Texto del recorte</label>
+                        <textarea id="clipping-text" name="text" rows="9" maxlength="5000" required>@(story.ClippingText ?? "La biblioteca cierra antes de lo previsto\n\nEl aviso del tablón anunciaba el cierre a las seis. A las cinco, la puerta ya estaba cerrada.\n\nEl personal informó que el horario habitual se retomaría el viernes.")</textarea>
+                    </div>
+                    <button class="button">Guardar borrador</button>
+                </form>
+                @if (story.ClippingText is not null)
+                {
+                    <p class="muted">Borrador guardado.</p>
+                }
+            }
+        </section>
+        <section class="card visibility" aria-labelledby="visibility-title">
+            <h2 id="visibility-title">Visibilidad pública</h2>
+            @if (enabled)
+            {
+                <p>El recorte está visible en el sitio público desde el hilo de la biblioteca.</p>
+            }
+            else
+            {
+                <p>El borrador es privado. Al habilitarlo, el enlace al recorte aparecerá en la respuesta del hilo público.</p>
+                @if (story.ClippingText is not null && story.ReplyPublishedAt.HasValue)
+                {
+                    <form method="post" asp-page-handler="Reveal">
+                        <button class="button primary">Habilitar recorte guardado</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="muted">Para habilitarlo, guarda el borrador y publica la respuesta de Charlotte.</p>
+                }
+            }
+        </section>
+    </div>
+}

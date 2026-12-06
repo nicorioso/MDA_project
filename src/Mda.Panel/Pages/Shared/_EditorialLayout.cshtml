@@ -1,0 +1,36 @@
+@{
+    var page = ViewContext.RouteData.Values["page"] as string;
+    var section = ViewContext.RouteData.Values["section"] as string;
+    var isClippings = string.Equals(section, "recortes", StringComparison.OrdinalIgnoreCase);
+}
+<!doctype html>
+<html lang="es-CO">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewData["Title"] · MDA</title>
+    <link rel="stylesheet" href="~/editorial.css" asp-append-version="true">
+</head>
+<body>
+    <a class="skip-link" href="#contenido">Ir al contenido</a>
+    <header class="masthead">
+        <div class="shell masthead-inner">
+            <a class="brand" asp-page="/Index" asp-route-section="">
+                <span class="brand-mark">MDA</span>
+                <span>Panel editorial</span>
+            </a>
+            <nav class="navigation" aria-label="Panel editorial">
+                <a asp-page="/Index" asp-route-section="" aria-current="@(page == "/Index" && !isClippings ? "page" : null)">Publicaciones</a>
+                <a asp-page="/Characters" asp-route-id="" aria-current="@(page == "/Characters" ? "page" : null)">Personajes</a>
+                <a asp-page="/Index" asp-route-section="recortes" aria-current="@(isClippings ? "page" : null)">Recortes</a>
+            </nav>
+            <form method="post" action="@Url.Content("~/?handler=Logout")" asp-antiforgery="true">
+                <button class="sign-out">Cerrar sesión</button>
+            </form>
+        </div>
+    </header>
+    <main id="contenido" class="shell content" tabindex="-1">
+        @RenderBody()
+    </main>
+</body>
+</html>
