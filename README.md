@@ -1,0 +1,128 @@
+# Página MDA · MDA-003
+
+Historia local de Thomas Thompson y Charlotte Collins. El panel privado publica y habilita contenido. La API consulta PostgreSQL y devuelve proyecciones públicas. Next.js presenta el muro, el hilo, los perfiles básicos y la página del recorte.
+
+## Versiones
+
+| Componente | Versión |
+| --- | --- |
+| SDK .NET | 10.0.113, fijado en `global.json` |
+| ASP.NET Core | 10.0.13 en el entorno probado |
+| EF Core y dotnet-ef | 10.0.13 |
+| Proveedor Npgsql para EF Core | 10.0.3 |
+| PostgreSQL objetivo | 18.6 |
+| Node.js LTS y npm probados | 24.23.0 y 11.21.3 |
+| Next.js, React y TypeScript | 16.5.0, 19.2.3 y 5.9.3 |
+
+NuGet usa un `packages.lock.json` por proyecto y npm usa `web/package-lock.json`. Los avatares provienen del prototipo aprobado. Los textos precargados en el panel son ejemplos provisionales.
+
+## Preparar PostgreSQL
+
+Ejecuta estos pasos con un motor Docker accesible y un contenedor nuevo para la prueba. El puerto se limita a la interfaz local y el volumen conserva la historia entre reinicios.
+
+```bash
+read -rsp 'Contraseña local de PostgreSQL para mda_admin: ' POSTGRES_PASSWORD
+printf '\n'
+export POSTGRES_PASSWORD
+docker run --name mda-postgres --detach \
+  --publish 127.0.0.1:55432:5432 \
+  --env POSTGRES_USER=mda_admin --env POSTGRES_DB=mda \
+  --env POSTGRES_PASSWORD \
+  --volume mda-pg18:/var/lib/postgresql \
+  postgres:18.6
+unset POSTGRES_PASSWORD
+docker exec mda-postgres pg_isready -U mda_admin -d mda
+```
+
+Si el contenedor ya existe y está detenido, usa `docker start mda-postgres`. Espera a que `pg_isready` confirme que acepta conexiones.
+
+Desde la raíz del repositorio, compila y restaura la herramienta local de migraciones.
+
+```bash
+dotnet restore --locked-mode
+dotnet build --no-restore
+dotnet tool restore
+```
+
+Si la distribución de Arch del SDK informa `NETSDK1226` o un paquete `Microsoft.NETCore.App.Host.arch-x64` faltante, agrega `-p:AllowMissingPrunePackageData=true -p:UseAppHost=false` a los comandos de restauración y compilación. Los comandos de abajo ejecutan las DLL directamente.
+
+Suministra la cadena del administrador de PostgreSQL y aplica la migración. Incluye en ella la contraseña elegida al crear el contenedor. Las lecturas con `read -s` evitan guardarla en el historial de comandos.
+
+```bash
+read -rsp 'Cadena Npgsql de migración (Host=127.0.0.1;Port=55432;Database=mda;Username=mda_admin;Password=…): ' ConnectionStrings__Mda
+printf '\n'
+export ConnectionStrings__Mda
+dotnet ef database update --project src/Mda.Core --startup-project src/Mda.Panel --no-build
+unset ConnectionStrings__Mda
+```
+
+Después de migrar, crea los roles del panel y de la API. `\password` solicita la contraseña de forma interactiva.
+
+```bash
+docker exec -it mda-postgres psql -U mda_admin -d mda
+```
+
+```sql
+CREATE ROLE mda_editor LOGIN;
+\password mda_editor
+CREATE ROLE mda_reader LOGIN;
+\password mda_reader
+GRANT CONNECT ON DATABASE mda TO mda_editor, mda_reader;
+GRANT USAGE ON SCHEMA public TO mda_editor, mda_reader;
+GRANT SELECT, INSERT, UPDATE ON TABLE public."Stories" TO mda_editor;
+GRANT SELECT ON TABLE public."Stories" TO mda_reader;
+\q
+```
+
+El rol administrador se usa para preparar la base y aplicar migraciones. Durante la ejecución, el panel usa `mda_editor` y la API usa `mda_reader`. En el sitio público solo se exponen los campos de las proyecciones de lectura definidas en C#.
+
+## Iniciar las aplicaciones
+
+**Panel**, en una terminal con la cadena de `mda_editor`.
+
+```bash
+read -rsp 'Cadena Npgsql del editor (Host=127.0.0.1;Port=55432;Database=mda;Username=mda_editor;Password=…): ' ConnectionStrings__Mda
+printf '\n'
+export ConnectionStrings__Mda
+export Editor__Username=autor
+read -rsp 'Contraseña del panel editorial local: ' Editor__Password
+printf '\n'
+export Editor__Password
+dotnet src/Mda.Panel/bin/Debug/net10.0/Mda.Panel.dll --urls http://127.0.0.1:5102
+```
+
+**API**, en otra terminal, con la cadena de `mda_reader`.
+
+```bash
+read -rsp 'Cadena Npgsql de lectura (Host=127.0.0.1;Port=55432;Database=mda;Username=mda_reader;Password=…): ' ConnectionStrings__Mda
+printf '\n'
+export ConnectionStrings__Mda
+dotnet src/Mda.Api/bin/Debug/net10.0/Mda.Api.dll --urls http://127.0.0.1:5101
+```
+
+**Sitio público**, en otra terminal con Node 24.23.0 activo.
+
+```bash
+cd web
+npm ci
+npm run build
+MDA_API_URL=http://127.0.0.1:5101 npm run start -- --hostname 127.0.0.1 --port 5100
+```
+
+El inicio de sesión del panel está en `http://127.0.0.1:5102/Login`. El sitio público abre en `http://127.0.0.1:5100`.
+
+## Verificar la historia
+
+1. En el panel, inicia sesión, selecciona a Thomas y publica el hilo con la fecha narrativa de octubre de 2007. Selecciona a Charlotte para publicar la respuesta y añadir el «Me gusta».
+2. En una sesión anónima, abre el muro, entra al hilo y visita ambos perfiles. Comprueba que la fecha visible corresponde a 2007. Desde esa sesión, el panel debe solicitar autenticación.
+3. En el panel, guarda el texto del recorte como borrador. Deja la respuesta publicada. El hilo debe mostrar la respuesta de Charlotte sin enlace, y las dos consultas directas deben devolver 404.
+
+   ```bash
+   curl -i http://127.0.0.1:5101/clippings/recorte-del-jueves
+   curl -i http://127.0.0.1:5100/recortes/recorte-del-jueves
+   ```
+
+4. Habilita el borrador guardado en el panel. Vuelve a solicitar el hilo público sin recompilar ni reiniciar los procesos. Sigue el enlace «Recorte del jueves» y repite ambas consultas. Deben devolver 200.
+5. Repite el recorrido a 1280 px y 390 px. En móvil, accede a los perfiles desde el encabezado «Personajes».
+
+La fecha narrativa se almacena como hora del cómic sin zona horaria. Las operaciones editoriales registran sus instantes reales en UTC. Una solicitud nueva al sitio consulta la API sin reutilizar respuestas anteriores.

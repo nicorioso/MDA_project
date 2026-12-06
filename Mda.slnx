@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Mda.Api/Mda.Api.csproj" />
+    <Project Path="src/Mda.Core/Mda.Core.csproj" />
+    <Project Path="src/Mda.Panel/Mda.Panel.csproj" />
+  </Folder>
+</Solution>

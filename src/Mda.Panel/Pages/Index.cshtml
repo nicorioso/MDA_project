@@ -1,0 +1,87 @@
+@page
+@model Mda.Panel.Pages.IndexModel
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Panel editorial · MDA</title>
+    <style>
+        body { max-width: 48rem; margin: 2rem auto; padding: 0 1rem; background: #dbe5e8; color: #202f3d; font: 1rem Verdana, sans-serif; }
+        section { border: 1px solid #9eb1bd; background: #fffdf7; padding: 1rem; margin: 1rem 0; }
+        input, button, textarea, select { font: inherit; }
+        textarea { box-sizing: border-box; display: block; width: 100%; min-height: 5rem; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Panel editorial</h1>
+    <form method="post" asp-page-handler="Logout"><button>Cerrar sesión</button></form>
+    <div asp-validation-summary="All" role="alert"></div>
+    @if (Model.Current is not { } story)
+    {
+        <section>
+            <h2>Publicar hilo</h2>
+            <form method="post" asp-page-handler="Publish">
+                <p><label>Personaje <select name="character" required><option value="">Selecciona</option><option value="thomas">@Character.Thomas.Name</option></select></label></p>
+                <p><label>Fecha narrativa <input type="datetime-local" name="narrativeAt" value="2007-10-18T16:42" min="2007-10-01T00:00" max="2007-10-31T23:59" required></label></p>
+                <p><label>Publicación <textarea name="text" maxlength="1000" required>¿Alguien se apunta a pasar por la biblioteca?</textarea></label></p>
+                <button>Publicar hilo</button>
+            </form>
+        </section>
+    }
+    else
+    {
+        <section>
+            <h2>Hilo publicado</h2>
+            <p>@story.ThreadText</p>
+            @if (story.ReplyPublishedAt is null)
+            {
+                <form method="post" asp-page-handler="Reply">
+                    <p><label>Personaje <select name="character" required><option value="">Selecciona</option><option value="charlotte">@Character.Charlotte.Name</option></select></label></p>
+                    <p><label>Fecha narrativa <input type="datetime-local" name="narrativeAt" value="2007-10-18T17:16" min="@story.NarrativeAt.ToString("yyyy-MM-ddTHH:mm")" max="2007-10-31T23:59" required></label></p>
+                    <p><label>Respuesta <textarea name="text" maxlength="1000" required>Encontré esto en el tablón.</textarea></label></p>
+                    <button>Publicar respuesta</button>
+                </form>
+            }
+            else
+            {
+                <p><strong>@Character.Charlotte.Name</strong> · @story.ReplyText</p>
+            }
+            @if (story.LikedAt is null)
+            {
+                <form method="post" asp-page-handler="Like">
+                    <p><label>Personaje <select name="character" required><option value="">Selecciona</option><option value="charlotte">@Character.Charlotte.Name</option></select></label></p>
+                    <button>Añadir Me gusta</button>
+                </form>
+            }
+            else
+            {
+                <p>1 Me gusta · @Character.Charlotte.Name</p>
+            }
+        </section>
+        <section>
+            <h2>@Story.ClippingTitle</h2>
+            @if (story.RevealedAt is null)
+            {
+                <form method="post" asp-page-handler="SaveClipping">
+                    <p><label>Texto del recorte <textarea name="text" maxlength="5000" required>@(story.ClippingText ?? "La biblioteca cierra antes de lo previsto\n\nEl aviso del tablón anunciaba el cierre a las seis. A las cinco, la puerta ya estaba cerrada.\n\nEl personal informó que el horario habitual se retomaría el viernes.")</textarea></label></p>
+                    <button>Guardar borrador</button>
+                </form>
+                @if (story.ClippingText is not null)
+                {
+                    <p>Borrador guardado.</p>
+                    @if (story.ReplyPublishedAt.HasValue)
+                    {
+                        <form method="post" asp-page-handler="Reveal"><button>Habilitar recorte guardado</button></form>
+                    }
+                }
+            }
+            else
+            {
+                <p>Recorte habilitado.</p>
+                <p>@story.ClippingText</p>
+            }
+        </section>
+    }
+</main>
+</body>
+</html>

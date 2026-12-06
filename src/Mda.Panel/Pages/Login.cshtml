@@ -1,0 +1,17 @@
+@page
+@model Mda.Panel.Pages.LoginModel
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Acceso editorial · MDA</title></head>
+<body>
+<main>
+    <h1>Acceso editorial</h1>
+    <form method="post">
+        <div asp-validation-summary="All" role="alert"></div>
+        <p><label>Usuario <input name="username" autocomplete="username" required></label></p>
+        <p><label>Contraseña <input name="password" type="password" autocomplete="current-password" required></label></p>
+        <button>Iniciar sesión</button>
+    </form>
+</main>
+</body>
+</html>

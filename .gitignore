@@ -1,0 +1,7 @@
+bin/
+obj/
+node_modules/
+.next/
+*.tsbuildinfo
+/web/next-env.d.ts
+.env*
