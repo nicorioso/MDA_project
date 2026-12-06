@@ -14,7 +14,7 @@
 
 @if (isClippings)
 {
-    <partial name="_Clippings" model="Model.Current" />
+    <partial name="_Clippings" model="Model" />
 }
 else
 {
@@ -75,55 +75,14 @@ else
                                 <time datetime="@publication.NarrativeAt.ToString("s")">@publication.NarrativeAt.ToString("dd/MM/yyyy · HH:mm")</time>
                             </div>
                             <p class="prose">@publication.Text</p>
-                            <a href="@Model.PublicThreadUrl(publication.Slug)">Ver publicación de @publication.Author</a>
+                            <div class="publication-links">
+                                <a asp-page="/PostInteractions" asp-route-slug="@publication.Slug">Gestionar respuestas y Me gusta</a>
+                                <a href="@Model.PublicThreadUrl(publication.Slug)">Ver publicación de @publication.Author</a>
+                            </div>
                         </li>
                     }
                 </ul>
             }
         </section>
     </div>
-    @if (Model.Current is { } story)
-    {
-        <section class="card story" aria-labelledby="story-title">
-            <h2 id="story-title">Hilo de la biblioteca</h2>
-            <p class="prose">@story.ThreadText</p>
-            @if (story.ReplyPublishedAt is null)
-            {
-                <form class="editor-form" method="post" asp-page-handler="Reply">
-                    <div class="field">
-                        <label for="reply-character">Personaje</label>
-                        <select id="reply-character" name="character" required><option value="">Selecciona un personaje</option><option value="charlotte">@Model.CharlotteName</option></select>
-                    </div>
-                    <div class="field">
-                        <label for="reply-date">Fecha narrativa de la respuesta</label>
-                        <input id="reply-date" type="datetime-local" name="narrativeAt" value="2007-10-18T17:16"
-                               min="@story.NarrativeAt.ToString("yyyy-MM-ddTHH:mm")" max="2007-10-31T23:59" required>
-                    </div>
-                    <div class="field">
-                        <label for="reply-text">Respuesta</label>
-                        <textarea id="reply-text" name="text" maxlength="1000" required>Encontré esto en el tablón.</textarea>
-                    </div>
-                    <button class="button primary">Publicar respuesta</button>
-                </form>
-            }
-            else
-            {
-                <p class="prose"><strong>@Model.CharlotteName</strong> · @story.ReplyText</p>
-            }
-            @if (story.LikedAt is null)
-            {
-                <form class="editor-form story-action" method="post" asp-page-handler="Like">
-                    <div class="field">
-                        <label for="like-character">Personaje que da Me gusta</label>
-                        <select id="like-character" name="character" required><option value="">Selecciona un personaje</option><option value="charlotte">@Model.CharlotteName</option></select>
-                    </div>
-                    <button class="button">Añadir Me gusta</button>
-                </form>
-            }
-            else
-            {
-                <p class="muted">1 Me gusta · @Model.CharlotteName</p>
-            }
-        </section>
-    }
 }

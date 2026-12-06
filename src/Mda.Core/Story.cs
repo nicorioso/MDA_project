@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Mda.Core;
 
-// This first story intentionally has one thread, one reply and one revelation.
+// The library story keeps its clipping and the original data used by the migration.
 public sealed class Story
 {
     public const int FirstStory = 1;
@@ -32,45 +32,20 @@ public sealed class Story
         PublishedAt = now;
     }
 
-    public void Reply(string character, string text, DateTime narrativeAt, DateTimeOffset now)
-    {
-        Require(character == Character.CharlotteId, "La respuesta corresponde a Charlotte.");
-        Require(ReplyPublishedAt is null, "La respuesta ya está publicada.");
-        var date = October(narrativeAt);
-        Require(date >= NarrativeAt, "La respuesta debe ocurrir después del inicio del hilo o a la misma hora.");
-        ReplyText = RequiredText(text, 1000);
-        ReplyNarrativeAt = date;
-        ReplyPublishedAt = now;
-    }
-
-    public void Like(string character, DateTimeOffset now)
-    {
-        Require(character == Character.CharlotteId, "El Me gusta corresponde a Charlotte.");
-        LikedAt ??= now;
-    }
-
     public void SaveClipping(string text)
     {
         Require(RevealedAt is null, "El recorte ya está habilitado.");
         ClippingText = RequiredText(text, 5000);
     }
 
-    public void Reveal(DateTimeOffset now)
+    public void Reveal(CharacterReply? reply, DateTimeOffset now)
     {
-        Require(ReplyPublishedAt.HasValue && ClippingText is not null, "Publica la respuesta y guarda el borrador del recorte primero.");
+        Require(reply is not null && ClippingText is not null, "Publica la respuesta y guarda el borrador del recorte primero.");
         RevealedAt ??= now;
     }
 
-    public ThreadView ToPublicThread(CharacterView thomas, CharacterView charlotte)
-    {
-        ReplyView? reply = ReplyPublishedAt.HasValue
-            ? new(charlotte, ReplyText!, ReplyNarrativeAt!.Value, RevealedAt.HasValue ? ClippingSlug : null)
-            : null;
-        return new(Slug, thomas, ThreadText, NarrativeAt, LikedAt.HasValue ? charlotte : null, reply);
-    }
-
-    public ClippingView? ToPublicClipping() => RevealedAt.HasValue
-        ? new(ClippingTitle, ClippingText!, DateOnly.FromDateTime(ReplyNarrativeAt!.Value))
+    public ClippingView? ToPublicClipping(CharacterReply? reply) => RevealedAt.HasValue && reply is not null
+        ? new(ClippingTitle, ClippingText!, DateOnly.FromDateTime(reply.NarrativeAt))
         : null;
 
     internal static DateTime October(DateTime date)
@@ -94,8 +69,13 @@ public sealed class Story
 
 public sealed class StoryRuleException(string message) : Exception(message);
 
-public sealed record ThreadView(string Slug, CharacterView Author, string Text, DateTime NarrativeAt, CharacterView? LikedBy, ReplyView? Reply);
-public sealed record ReplyView(CharacterView Author, string Text, DateTime NarrativeAt, string? ClippingSlug);
+public sealed record ThreadView(string Slug, CharacterView Author, string Text, DateTime NarrativeAt, IReadOnlyList<CharacterView> Likes, IReadOnlyList<ReplyView> Replies)
+{
+    public int LikeCount => Likes.Count;
+    public CharacterView? LikedBy => Likes.FirstOrDefault();
+    public ReplyView? Reply => Replies.FirstOrDefault();
+}
+public sealed record ReplyView(Guid Id, CharacterView Author, string Text, DateTime NarrativeAt, string? ClippingSlug);
 public sealed record ClippingView(string Title, string Text, DateOnly NarrativeDate);
 
 public sealed class StoryDb(DbContextOptions<StoryDb> options) : DbContext(options)
@@ -104,6 +84,15 @@ public sealed class StoryDb(DbContextOptions<StoryDb> options) : DbContext(optio
 
     public DbSet<Character> Characters => Set<Character>();
     public DbSet<CharacterPost> CharacterPosts => Set<CharacterPost>();
+
+    public DbSet<CharacterReply> CharacterReplies => Set<CharacterReply>();
+    public DbSet<PostLike> PostLikes => Set<PostLike>();
+
+    public IQueryable<CharacterPost> Threads => CharacterPosts.AsNoTracking()
+        .Include(post => post.Author)
+        .Include(post => post.Replies).ThenInclude(reply => reply.Author)
+        .Include(post => post.Likes).ThenInclude(like => like.Character)
+        .AsSplitQuery();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -117,10 +106,25 @@ public sealed class StoryDb(DbContextOptions<StoryDb> options) : DbContext(optio
 
         var post = model.Entity<CharacterPost>();
         post.HasKey(item => item.Slug);
+        post.Ignore(item => item.ClippingReply);
         post.Property(item => item.Slug).HasMaxLength(32).ValueGeneratedNever();
         post.Property(item => item.Text).HasMaxLength(1000);
         post.Property(item => item.NarrativeAt).HasColumnType("timestamp without time zone");
         post.HasOne(item => item.Author).WithMany().HasForeignKey(item => item.CharacterId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        var reply = model.Entity<CharacterReply>();
+        reply.Property(item => item.Id).ValueGeneratedNever();
+        reply.Property(item => item.Text).HasMaxLength(1000);
+        reply.Property(item => item.NarrativeAt).HasColumnType("timestamp without time zone");
+        reply.HasOne<CharacterPost>().WithMany(item => item.Replies).HasForeignKey(item => item.PostSlug);
+        reply.HasOne(item => item.Author).WithMany().HasForeignKey(item => item.CharacterId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        var like = model.Entity<PostLike>();
+        like.HasKey(item => new { item.PostSlug, item.CharacterId });
+        like.HasOne<CharacterPost>().WithMany(item => item.Likes).HasForeignKey(item => item.PostSlug);
+        like.HasOne(item => item.Character).WithMany().HasForeignKey(item => item.CharacterId)
             .OnDelete(DeleteBehavior.Restrict);
 
         var story = model.Entity<Story>();

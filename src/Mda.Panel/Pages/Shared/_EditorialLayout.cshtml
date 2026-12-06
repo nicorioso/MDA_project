@@ -20,7 +20,7 @@
                 <span>Panel editorial</span>
             </a>
             <nav class="navigation" aria-label="Panel editorial">
-                <a asp-page="/Index" asp-route-section="" aria-current="@(page == "/Index" && !isClippings ? "page" : null)">Publicaciones</a>
+                <a asp-page="/Index" asp-route-section="" aria-current="@((page == "/Index" && !isClippings || page == "/PostInteractions") ? "page" : null)">Publicaciones</a>
                 <a asp-page="/Characters" asp-route-id="" aria-current="@(page == "/Characters" ? "page" : null)">Personajes</a>
                 <a asp-page="/Index" asp-route-section="recortes" aria-current="@(isClippings ? "page" : null)">Recortes</a>
             </nav>

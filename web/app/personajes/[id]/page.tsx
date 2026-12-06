@@ -8,7 +8,11 @@ export default async function CharacterPage({ params }: { params: Promise<{ id: 
     get<CharacterProfile>(`/characters/${encodeURIComponent(id)}`),
     get<Thread[]>("/wall"),
   ]);
-  const activity = threads.filter(item => item.author.id === id || item.reply?.author.id === id);
+  const activity = threads.flatMap(thread => [
+    ...(thread.author.id === id ? [{ id: thread.slug, slug: thread.slug, text: thread.text }] : []),
+    ...thread.replies.filter(reply => reply.author.id === id)
+      .map(reply => ({ id: reply.id, slug: thread.slug, text: reply.text })),
+  ]);
 
   return (
     <>
@@ -18,10 +22,10 @@ export default async function CharacterPage({ params }: { params: Promise<{ id: 
         <Avatar character={character} />
         <div className="copy">
           {character.biography && <p className="prose">{character.biography}</p>}
-          {activity.map(thread => (
-            <p key={thread.slug}>
-              <Link href={`/hilos/${thread.slug}`}>
-                {thread.author.id === id ? thread.text : thread.reply?.text}
+          {activity.map(entry => (
+            <p key={entry.id}>
+              <Link href={`/hilos/${entry.slug}`}>
+                {entry.text}
               </Link>
             </p>
           ))}

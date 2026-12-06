@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 export type Character = { id: string; name: string };
 export type CharacterProfile = Character & { biography: string };
 export type Reply = {
+  id: string;
   author: Character;
   text: string;
   narrativeAt: string;
@@ -14,8 +15,9 @@ export type Thread = {
   author: Character;
   text: string;
   narrativeAt: string;
-  likedBy: Character | null;
-  reply: Reply | null;
+  likes: Character[];
+  likeCount: number;
+  replies: Reply[];
 };
 export type Clipping = { title: string; text: string; narrativeDate: string };
 

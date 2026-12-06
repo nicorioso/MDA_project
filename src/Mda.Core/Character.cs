@@ -37,18 +37,33 @@ public sealed class CharacterPost
     public DateTime NarrativeAt { get; private set; }
     public DateTimeOffset PublishedAt { get; private set; }
 
+    public ICollection<CharacterReply> Replies { get; } = new List<CharacterReply>();
+    public ICollection<PostLike> Likes { get; } = new List<PostLike>();
+
     private CharacterPost() { }
 
-    public CharacterPost(string characterId, string text, DateTime narrativeAt, DateTimeOffset now)
+    public CharacterPost(string characterId, string text, DateTime narrativeAt, DateTimeOffset now, string? slug = null)
     {
-        Slug = Guid.NewGuid().ToString("N");
+        Slug = slug ?? Guid.NewGuid().ToString("N");
         CharacterId = characterId;
         Text = Story.RequiredText(text, 1000);
         NarrativeAt = Story.October(narrativeAt);
         PublishedAt = now;
     }
 
-    public ThreadView ToPublicThread() => new(Slug, Author.ToPublic(), Text, NarrativeAt, null, null);
+    public CharacterReply? ClippingReply => Replies.Where(reply => reply.CharacterId == Character.CharlotteId)
+        .OrderBy(reply => reply.PublishedAt).ThenBy(reply => reply.Id).FirstOrDefault();
+
+    public ThreadView ToPublicThread(bool clippingRevealed)
+    {
+        var clippingReply = clippingRevealed && Slug == Story.Slug ? ClippingReply : null;
+        return new(Slug, Author.ToPublic(), Text, NarrativeAt,
+            Likes.OrderBy(like => like.PublishedAt).ThenBy(like => like.CharacterId)
+                .Select(like => like.Character.ToPublic()).ToArray(),
+            Replies.OrderBy(reply => reply.NarrativeAt).ThenBy(reply => reply.PublishedAt).ThenBy(reply => reply.Id)
+                .Select(reply => new ReplyView(reply.Id, reply.Author.ToPublic(), reply.Text, reply.NarrativeAt,
+                    reply == clippingReply ? Story.ClippingSlug : null)).ToArray());
+    }
 }
 
 public sealed record CharacterView(string Id, string Name);

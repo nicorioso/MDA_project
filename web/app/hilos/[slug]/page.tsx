@@ -10,16 +10,23 @@ export default async function ThreadPage({ params }: { params: Promise<{ slug: s
       <Link className="back" href="/">Volver al muro</Link>
       <h1>Hilo</h1>
       <Post {...thread}>
-        {thread.likedBy && <p className="meta">1 Me gusta · <CharacterLink character={thread.likedBy} /></p>}
+        <p className="meta">
+          {thread.likeCount} Me gusta
+          {thread.likes.map(character => (
+            <span key={character.id}> · <CharacterLink character={character} /></span>
+          ))}
+        </p>
       </Post>
-      {thread.reply && (
+      {thread.replies.length > 0 && (
         <>
           <h2 className="reply">Respuestas</h2>
-          <Post {...thread.reply}>
-            {thread.reply.clippingSlug && (
-              <p><a href={`/recortes/${thread.reply.clippingSlug}`}>Recorte del jueves</a></p>
-            )}
-          </Post>
+          {thread.replies.map(reply => (
+            <Post key={reply.id} {...reply}>
+              {reply.clippingSlug && (
+                <p><Link href={`/recortes/${reply.clippingSlug}`}>Recorte del jueves</Link></p>
+              )}
+            </Post>
+          ))}
         </>
       )}
     </>

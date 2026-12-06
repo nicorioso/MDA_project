@@ -11,8 +11,9 @@ export default async function Wall() {
       {threads.map(thread => (
         <Post key={thread.slug} {...thread}>
           <p className="meta">
-            {thread.likedBy && "1 Me gusta · "}
-            <Link href={`/hilos/${thread.slug}`}>{thread.reply ? "1 respuesta" : "Ver hilo"}</Link>
+            {thread.likeCount > 0 && `${thread.likeCount} Me gusta · `}
+            <Link href={`/hilos/${thread.slug}`}>{thread.replies.length === 0 ? "Ver hilo" :
+              thread.replies.length === 1 ? "1 respuesta" : `${thread.replies.length} respuestas`}</Link>
           </p>
         </Post>
       ))}

@@ -95,9 +95,8 @@ p { overflow-wrap: anywhere; }
 time, small, .muted { color: var(--muted); }
 time { font-size: .91rem; }
 .prose { white-space: pre-wrap; }
-.story { margin-top: 1.25rem; }
-.story .editor-form { max-width: 34rem; }
-.story-action { padding-top: 1rem; border-top: 1px solid var(--line); }
+.thread-summary { margin-bottom: 1.25rem; }
+.publication-links { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
 
 .editor-form { display: grid; gap: 1rem; justify-items: start; }
 .field { display: grid; gap: .25rem; width: 100%; min-width: 0; }

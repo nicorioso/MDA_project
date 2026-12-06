@@ -1,0 +1,109 @@
+@page "/publicaciones/{slug}"
+@model Mda.Panel.Pages.PostInteractionsModel
+@{
+    Layout = "_EditorialLayout";
+    ViewData["Title"] = "Gestionar publicación";
+    var thread = Model.Thread;
+}
+<header class="page-heading">
+    <a asp-page="/Index" asp-route-section="">Volver a Publicaciones</a>
+    <h1>Gestionar publicación</h1>
+</header>
+
+<div asp-validation-summary="All" class="feedback" role="alert"></div>
+@if (Model.Confirmation is { } confirmation)
+{
+    <p class="feedback success" role="status">@confirmation</p>
+}
+
+<section class="card thread-summary" aria-labelledby="publication-author">
+    <div class="row-heading">
+        <h2 id="publication-author">@thread.Author.Name</h2>
+        <time datetime="@thread.NarrativeAt.ToString("s")">@thread.NarrativeAt.ToString("dd/MM/yyyy · HH:mm")</time>
+    </div>
+    <p class="prose">@thread.Text</p>
+    <a href="@Model.PublicThreadUrl">Ver hilo público</a>
+</section>
+
+<div class="columns">
+    <section class="card" aria-labelledby="replies-title">
+        <h2 id="replies-title">Respuestas (@thread.Replies.Count)</h2>
+        @if (thread.Replies.Count == 0)
+        {
+            <p class="muted">Todavía no hay respuestas.</p>
+        }
+        else
+        {
+            <ul class="rows">
+                @foreach (var reply in thread.Replies)
+                {
+                    <li>
+                        <div class="row-heading">
+                            <strong>@reply.Author.Name</strong>
+                            <time datetime="@reply.NarrativeAt.ToString("s")">@reply.NarrativeAt.ToString("dd/MM/yyyy · HH:mm")</time>
+                        </div>
+                        <p class="prose">@reply.Text</p>
+                    </li>
+                }
+            </ul>
+        }
+        <form class="editor-form" method="post" asp-page-handler="Reply">
+            <div class="field">
+                <label asp-for="CharacterId">Personaje que responde</label>
+                <select asp-for="CharacterId" required>
+                    <option value="">Selecciona un personaje</option>
+                    @foreach (var character in Model.Characters)
+                    {
+                        <option value="@character.Id">@character.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label asp-for="NarrativeAt">Fecha narrativa de la respuesta</label>
+                <input asp-for="NarrativeAt" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}"
+                       min="@thread.NarrativeAt.ToString("yyyy-MM-ddTHH:mm")" max="2007-10-31T23:59" required>
+            </div>
+            <div class="field">
+                <label asp-for="Text">Respuesta</label>
+                <textarea asp-for="Text" maxlength="1000" required></textarea>
+            </div>
+            <button class="button primary">Publicar respuesta</button>
+        </form>
+    </section>
+
+    <section class="card" aria-labelledby="likes-title">
+        <h2 id="likes-title">Me gusta (@thread.LikeCount)</h2>
+        @if (thread.LikeCount == 0)
+        {
+            <p class="muted">Todavía no hay Me gusta.</p>
+        }
+        else
+        {
+            <ul class="rows">
+                @foreach (var character in thread.Likes)
+                {
+                    <li>
+                        <form class="row-heading" method="post" asp-page-handler="Unlike">
+                            <strong>@character.Name</strong>
+                            <input type="hidden" name="likeCharacterId" value="@character.Id">
+                            <button class="button" aria-label="Retirar Me gusta de @character.Name">Retirar Me gusta</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+        <form class="editor-form" method="post" asp-page-handler="Like">
+            <div class="field">
+                <label for="like-character">Personaje que da Me gusta</label>
+                <select id="like-character" name="likeCharacterId" required>
+                    <option value="">Selecciona un personaje</option>
+                    @foreach (var character in Model.Characters)
+                    {
+                        <option value="@character.Id">@character.Name</option>
+                    }
+                </select>
+            </div>
+            <button class="button">Añadir Me gusta</button>
+        </form>
+    </section>
+</div>

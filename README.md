@@ -1,4 +1,4 @@
-# Página MDA · MDA-004.2
+# Página MDA · MDA-004.3
 
 Historia local de Thomas Thompson y Charlotte Collins. El panel privado publica y habilita contenido. La API consulta PostgreSQL y devuelve proyecciones públicas. Next.js presenta el muro, el hilo, los perfiles de personajes y la página del recorte.
 
@@ -74,6 +74,9 @@ GRANT SELECT ON TABLE public."Stories" TO mda_reader;
 GRANT SELECT, INSERT, UPDATE ON TABLE public."Characters" TO mda_editor;
 GRANT SELECT, INSERT ON TABLE public."CharacterPosts" TO mda_editor;
 GRANT SELECT ON TABLE public."Characters", public."CharacterPosts" TO mda_reader;
+GRANT SELECT, INSERT ON TABLE public."CharacterReplies" TO mda_editor;
+GRANT SELECT, INSERT, DELETE ON TABLE public."PostLikes" TO mda_editor;
+GRANT SELECT ON TABLE public."CharacterReplies", public."PostLikes" TO mda_reader;
 \q
 ```
 
@@ -123,9 +126,15 @@ Para publicar como un personaje nuevo, abre **Publicaciones**, selecciónalo en 
 
 Para una base existente de MDA-003, aplica la migración con el administrador y ejecuta los permisos de las tablas nuevas antes de iniciar la API y el panel. La migración incorpora a Thomas y Charlotte con sus identificadores históricos. Sus biografías quedan vacías hasta que se editen desde el panel.
 
+## Gestionar respuestas y Me gusta
+
+En **Publicaciones**, abre **Gestionar respuestas y Me gusta** en el hilo que quieres editar. Selecciona un personaje, escribe la respuesta y asigna una fecha narrativa de octubre de 2007 igual o posterior a la de la publicación. El panel confirma el guardado y muestra las respuestas en orden narrativo. Puedes añadir un Me gusta por personaje y retirarlo desde la lista de reacciones. La API expone `replies`, `likes` y `likeCount` en el muro y en cada hilo.
+
+La migración `PostInteractions` copia el hilo de la biblioteca, la respuesta original y el Me gusta a las tablas que usa el flujo general. El primer aporte de Charlotte por orden de publicación sigue siendo el que enlaza al recorte cuando se habilita. En una base existente, haz un respaldo antes de migrar y aplica los permisos de las dos tablas nuevas antes de iniciar los servicios. Revertir la migración elimina las interacciones de estas tablas. Para recuperar el estado previo, restaura el respaldo con la versión anterior de la aplicación. Conserva además un respaldo del estado actual si ya registraste interacciones nuevas.
+
 ## Verificar la historia
 
-1. En el panel, inicia sesión, selecciona a Thomas y publica el hilo con la fecha narrativa de octubre de 2007. Selecciona a Charlotte para publicar la respuesta y añadir el «Me gusta».
+1. En el panel, inicia sesión, selecciona a Thomas y publica el hilo con la fecha narrativa de octubre de 2007. Abre **Gestionar respuestas y Me gusta** y selecciona a Charlotte para publicar la respuesta y añadir el «Me gusta».
 2. En una sesión anónima, abre el muro, entra al hilo y visita ambos perfiles. Comprueba que la fecha visible corresponde a 2007. Desde esa sesión, el panel debe solicitar autenticación.
 3. En el panel, abre **Recortes** y selecciona **Guardar borrador**. Confirma que el estado es **Borrador**. Deja la respuesta publicada. El hilo debe mostrar la respuesta de Charlotte sin enlace, y las dos consultas directas deben devolver 404.
 

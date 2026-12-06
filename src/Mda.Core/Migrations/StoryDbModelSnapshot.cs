@@ -85,6 +85,57 @@ namespace Mda.Core.Migrations
                     b.ToTable("CharacterPosts");
                 });
 
+            modelBuilder.Entity("Mda.Core.CharacterReply", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CharacterId")
+                        .IsRequired()
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("NarrativeAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("PostSlug")
+                        .IsRequired()
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CharacterId");
+
+                    b.HasIndex("PostSlug");
+
+                    b.ToTable("CharacterReplies");
+                });
+
+            modelBuilder.Entity("Mda.Core.PostLike", b =>
+                {
+                    b.Property<string>("PostSlug")
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("CharacterId")
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("PostSlug", "CharacterId");
+
+                    b.HasIndex("CharacterId");
+
+                    b.ToTable("PostLikes");
+                });
+
             modelBuilder.Entity("Mda.Core.Story", b =>
                 {
                     b.Property<int>("Id")
@@ -138,6 +189,47 @@ namespace Mda.Core.Migrations
                         .IsRequired();
 
                     b.Navigation("Author");
+                });
+
+            modelBuilder.Entity("Mda.Core.CharacterReply", b =>
+                {
+                    b.HasOne("Mda.Core.Character", "Author")
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mda.Core.CharacterPost", null)
+                        .WithMany("Replies")
+                        .HasForeignKey("PostSlug")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+                });
+
+            modelBuilder.Entity("Mda.Core.PostLike", b =>
+                {
+                    b.HasOne("Mda.Core.Character", "Character")
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mda.Core.CharacterPost", null)
+                        .WithMany("Likes")
+                        .HasForeignKey("PostSlug")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Character");
+                });
+
+            modelBuilder.Entity("Mda.Core.CharacterPost", b =>
+                {
+                    b.Navigation("Likes");
+
+                    b.Navigation("Replies");
                 });
 #pragma warning restore 612, 618
         }

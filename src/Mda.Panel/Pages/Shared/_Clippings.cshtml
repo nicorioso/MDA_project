@@ -1,5 +1,5 @@
-@model Story?
-@if (Model is not { } story)
+@model Mda.Panel.Pages.IndexModel
+@if (Model.Current is not { } story)
 {
     <section class="card">
         <h2>Recorte del jueves</h2>
@@ -44,7 +44,7 @@ else
             else
             {
                 <p>El borrador es privado. Al habilitarlo, el enlace al recorte aparecerá en la respuesta del hilo público.</p>
-                @if (story.ClippingText is not null && story.ReplyPublishedAt.HasValue)
+                @if (story.ClippingText is not null && Model.HasClippingReply)
                 {
                     <form method="post" asp-page-handler="Reveal">
                         <button class="button primary">Habilitar recorte guardado</button>

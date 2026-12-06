@@ -14,24 +14,19 @@ app.Use(async (context, next) =>
 
 app.MapGet("/wall", async (StoryDb db, CancellationToken ct) =>
 {
-    var posts = await db.CharacterPosts.AsNoTracking().Include(item => item.Author).ToListAsync(ct);
-    var threads = posts.Select(item => item.ToPublicThread()).ToList();
-    var story = await ReadStory(db, ct);
-    if (story is not null) threads.Add(await ProjectStory(db, story, ct));
-    return threads.OrderByDescending(item => item.NarrativeAt)
+    var posts = await db.Threads.ToListAsync(ct);
+    var clippingRevealed = (await ReadStory(db, ct))?.RevealedAt is not null;
+    return posts.Select(post => post.ToPublicThread(clippingRevealed))
+        .OrderByDescending(item => item.NarrativeAt)
         .ThenBy(item => item.Slug, StringComparer.Ordinal).ToArray();
 });
 app.MapGet("/threads/{slug}", async (string slug, StoryDb db, CancellationToken ct) =>
 {
-    if (slug == Story.Slug)
-    {
-        var story = await ReadStory(db, ct);
-        return story is null ? Results.NotFound() : Results.Ok(await ProjectStory(db, story, ct));
-    }
+    var post = await db.Threads.SingleOrDefaultAsync(item => item.Slug == slug, ct);
+    if (post is null) return Results.NotFound();
 
-    var post = await db.CharacterPosts.AsNoTracking().Include(item => item.Author)
-        .SingleOrDefaultAsync(item => item.Slug == slug, ct);
-    return post is null ? Results.NotFound() : Results.Ok(post.ToPublicThread());
+    var clippingRevealed = slug == Story.Slug && (await ReadStory(db, ct))?.RevealedAt is not null;
+    return Results.Ok(post.ToPublicThread(clippingRevealed));
 });
 app.MapGet("/characters", async (StoryDb db, CancellationToken ct) =>
     await db.Characters.OrderBy(person => person.Id == Character.ThomasId ? 0 :
@@ -46,18 +41,13 @@ app.MapGet("/characters/{id}", async (string id, StoryDb db, CancellationToken c
 app.MapGet("/clippings/{slug}", async (string slug, StoryDb db, CancellationToken ct) =>
 {
     var story = slug == Story.ClippingSlug ? await ReadStory(db, ct) : null;
-    var clipping = story?.ToPublicClipping();
+    if (story?.RevealedAt is null) return Results.NotFound();
+
+    var post = await db.Threads.SingleAsync(item => item.Slug == Story.Slug, ct);
+    var clipping = story.ToPublicClipping(post.ClippingReply);
     return clipping is null ? Results.NotFound() : Results.Ok(clipping);
 });
 app.Run();
 
 static Task<Story?> ReadStory(StoryDb db, CancellationToken ct) =>
     db.Stories.AsNoTracking().SingleOrDefaultAsync(story => story.Id == Story.FirstStory, ct);
-
-
-static async Task<ThreadView> ProjectStory(StoryDb db, Story story, CancellationToken ct)
-{
-    var cast = await db.Characters.Where(person => person.Id == Character.ThomasId || person.Id == Character.CharlotteId)
-        .ToDictionaryAsync(person => person.Id, person => person.ToPublic(), ct);
-    return story.ToPublicThread(cast[Character.ThomasId], cast[Character.CharlotteId]);
-}

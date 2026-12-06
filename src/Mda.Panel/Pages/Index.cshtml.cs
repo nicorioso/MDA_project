@@ -16,7 +16,7 @@ public sealed class IndexModel(StoryDb db, IConfiguration configuration) : PageM
 
     public IReadOnlyList<Publication> Publications { get; private set; } = [];
     public IReadOnlyList<Character> Characters { get; private set; } = [];
-    public string CharlotteName => Characters.Single(person => person.Id == Character.CharlotteId).Name;
+    public bool HasClippingReply { get; private set; }
 
     public async Task OnGetAsync(CancellationToken ct) => await LoadAsync(ct);
 
@@ -29,31 +29,27 @@ public sealed class IndexModel(StoryDb db, IConfiguration configuration) : PageM
                 throw new StoryRuleException("Selecciona un personaje de la lista.");
 
             var now = DateTimeOffset.UtcNow;
-            if (story is null && character == Character.ThomasId)
+            var startsLibrary = story is null && character == Character.ThomasId;
+            var post = new CharacterPost(character, text ?? "", narrativeAt, now, startsLibrary ? Story.Slug : null);
+            if (startsLibrary)
                 db.Stories.Add(new Story(character, text ?? "", narrativeAt, now));
-            else
-            {
-                var post = new CharacterPost(character, text ?? "", narrativeAt, now);
-                db.CharacterPosts.Add(post);
-                slug = post.Slug;
-            }
+
+            db.CharacterPosts.Add(post);
+            slug = post.Slug;
         }, ct);
 
         if (result is RedirectToPageResult) PublishedSlug = slug;
         return result;
     }
 
-    public Task<IActionResult> OnPostReplyAsync(string? character, string? text, DateTime narrativeAt, CancellationToken ct) =>
-        EditAsync(story => Required(story).Reply(character ?? "", text ?? "", narrativeAt, DateTimeOffset.UtcNow), ct);
-
-    public Task<IActionResult> OnPostLikeAsync(string? character, CancellationToken ct) =>
-        EditAsync(story => Required(story).Like(character ?? "", DateTimeOffset.UtcNow), ct);
-
     public Task<IActionResult> OnPostSaveClippingAsync(string? text, CancellationToken ct) =>
         EditAsync(story => Required(story).SaveClipping(text ?? ""), ct);
 
-    public Task<IActionResult> OnPostRevealAsync(CancellationToken ct) =>
-        EditAsync(story => Required(story).Reveal(DateTimeOffset.UtcNow), ct);
+    public async Task<IActionResult> OnPostRevealAsync(CancellationToken ct)
+    {
+        var post = await db.Threads.SingleOrDefaultAsync(item => item.Slug == Story.Slug, ct);
+        return await EditAsync(story => Required(story).Reveal(post?.ClippingReply, DateTimeOffset.UtcNow), ct);
+    }
 
     public async Task<IActionResult> OnPostLogoutAsync()
     {
@@ -70,11 +66,8 @@ public sealed class IndexModel(StoryDb db, IConfiguration configuration) : PageM
         Characters = await db.Characters.AsNoTracking().OrderBy(person => person.Name).ThenBy(person => person.Id).ToListAsync(ct);
         var publications = await db.CharacterPosts.AsNoTracking()
             .Select(post => new Publication(post.Slug, post.Author.Name, post.Text, post.NarrativeAt)).ToListAsync(ct);
-        if (Current is { } story)
-        {
-            var thomas = Characters.Single(person => person.Id == Character.ThomasId);
-            publications.Add(new Publication(Story.Slug, thomas.Name, story.ThreadText, story.NarrativeAt));
-        }
+        HasClippingReply = await db.CharacterReplies.AnyAsync(reply =>
+            reply.PostSlug == Story.Slug && reply.CharacterId == Character.CharlotteId, ct);
 
         Publications = publications.OrderByDescending(post => post.NarrativeAt)
             .ThenBy(post => post.Slug, StringComparer.Ordinal).ToArray();
