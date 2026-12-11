@@ -9,6 +9,7 @@ export type Reply = {
   text: string;
   narrativeAt: string;
   clippingSlug: string | null;
+  clippingTitle: string | null;
 };
 export type Thread = {
   slug: string;
@@ -18,8 +19,9 @@ export type Thread = {
   likes: Character[];
   likeCount: number;
   replies: Reply[];
+  clipping: { slug: string; title: string } | null;
 };
-export type Clipping = { title: string; text: string; narrativeDate: string };
+export type Clipping = { title: string; text: string; narrativeDate: string; postSlug: string };
 
 export async function get<T>(path: string): Promise<T> {
   const api = process.env.MDA_API_URL ?? "http://127.0.0.1:5101";

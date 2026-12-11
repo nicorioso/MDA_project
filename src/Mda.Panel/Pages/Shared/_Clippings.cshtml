@@ -1,58 +1,84 @@
 @model Mda.Panel.Pages.IndexModel
-@if (Model.Current is not { } story)
+@if (Model.SelectedPublication is not { } publication)
 {
     <section class="card">
-        <h2>Recorte del jueves</h2>
-        <p class="muted">Publica el hilo de Thomas para preparar el recorte.</p>
+        <p class="muted">Publica un hilo para preparar su recorte.</p>
         <a asp-page="/Index" asp-route-section="">Ir a Publicaciones</a>
     </section>
 }
 else
 {
-    var enabled = story.RevealedAt.HasValue;
+    var clipping = Model.Clipping;
+    var enabled = clipping?.RevealedAt is not null;
+    var isLibrary = publication.Slug == Story.Slug;
+    var saveError = HttpMethods.IsPost(Context.Request.Method) && Context.Request.Query["handler"] == "SaveClipping";
+    var title = saveError ? Context.Request.Form["title"].ToString() : clipping?.Title ?? (isLibrary ? Story.ClippingTitle : "");
+    var body = saveError ? Context.Request.Form["text"].ToString() : clipping?.Text ?? (isLibrary
+        ? "La biblioteca cierra antes de lo previsto\n\nEl aviso del tablón anunciaba el cierre a las seis. A las cinco, la puerta ya estaba cerrada.\n\nEl personal informó que el horario habitual se retomaría el viernes."
+        : "");
+
+    @if (Model.ClippingMessage is { } message)
+    {
+        <p class="feedback success" role="status">@message</p>
+    }
     <div class="columns">
-        <section class="card" aria-labelledby="clipping-title">
+        <section class="card" aria-labelledby="clipping-publication">
+            <h2 id="clipping-publication">Publicación asociada</h2>
+            <form class="editor-form" method="get" asp-page="/Index" asp-route-section="recortes">
+                <div class="field">
+                    <label for="post-slug">Publicación</label>
+                    <select id="post-slug" name="postSlug">
+                        @foreach (var post in Model.Publications)
+                        {
+                            var excerpt = post.Text.Length > 65 ? post.Text[..65] + "…" : post.Text;
+                            <option value="@post.Slug" selected="@(post.Slug == publication.Slug)">@post.Author · @post.NarrativeAt.ToString("dd/MM HH:mm") · @excerpt</option>
+                        }
+                    </select>
+                </div>
+                <button class="button">Abrir publicación</button>
+            </form>
+            <p class="prose">@publication.Text</p>
+            <a href="@Model.PublicThreadUrl(publication.Slug)">Ver hilo público</a>
+        </section>
+        <section class="card" aria-labelledby="clipping-heading">
             <header class="card-heading">
-                <h2 id="clipping-title">@Story.ClippingTitle</h2>
+                <h2 id="clipping-heading">@(enabled ? clipping!.Title : "Recorte")</h2>
                 <span class="status @(enabled ? "enabled" : "draft")">@(enabled ? "Habilitado" : "Borrador")</span>
             </header>
             @if (enabled)
             {
-                <p class="prose">@story.ClippingText</p>
+                <p class="prose">@clipping!.Text</p>
+                <a href="@Model.PublicClippingUrl(clipping.Slug)">Ver recorte público</a>
             }
             else
             {
                 <form class="editor-form" method="post" asp-page-handler="SaveClipping">
+                    <input type="hidden" name="postSlug" value="@publication.Slug">
+                    <div class="field">
+                        <label for="clipping-title">Título del recorte</label>
+                        <input id="clipping-title" name="title" value="@title" maxlength="@PostClipping.TitleLimit" required>
+                    </div>
                     <div class="field">
                         <label for="clipping-text">Texto del recorte</label>
-                        <textarea id="clipping-text" name="text" rows="9" maxlength="5000" required>@(story.ClippingText ?? "La biblioteca cierra antes de lo previsto\n\nEl aviso del tablón anunciaba el cierre a las seis. A las cinco, la puerta ya estaba cerrada.\n\nEl personal informó que el horario habitual se retomaría el viernes.")</textarea>
+                        <textarea id="clipping-text" name="text" rows="9" maxlength="@PostClipping.TextLimit" required>@body</textarea>
                     </div>
                     <button class="button">Guardar borrador</button>
                 </form>
-                @if (story.ClippingText is not null)
+                @if (clipping is not null)
                 {
-                    <p class="muted">Borrador guardado.</p>
+                    <p class="muted">Ruta asignada <code>/recortes/@clipping.Slug</code></p>
                 }
-            }
-        </section>
-        <section class="card visibility" aria-labelledby="visibility-title">
-            <h2 id="visibility-title">Visibilidad pública</h2>
-            @if (enabled)
-            {
-                <p>El recorte está visible en el sitio público desde el hilo de la biblioteca.</p>
-            }
-            else
-            {
-                <p>El borrador es privado. Al habilitarlo, el enlace al recorte aparecerá en la respuesta del hilo público.</p>
-                @if (story.ClippingText is not null && Model.HasClippingReply)
+                <p class="muted">El enlace aparecerá en @(isLibrary ? "la respuesta de Charlotte" : "el hilo") cuando habilites el recorte.</p>
+                @if (clipping is not null && (!isLibrary || Model.HasClippingReply))
                 {
                     <form method="post" asp-page-handler="Reveal">
+                        <input type="hidden" name="postSlug" value="@publication.Slug">
                         <button class="button primary">Habilitar recorte guardado</button>
                     </form>
                 }
-                else
+                else if (isLibrary && !Model.HasClippingReply)
                 {
-                    <p class="muted">Para habilitarlo, guarda el borrador y publica la respuesta de Charlotte.</p>
+                    <p class="muted">Publica la respuesta de Charlotte para habilitar el recorte de Biblioteca.</p>
                 }
             }
         </section>

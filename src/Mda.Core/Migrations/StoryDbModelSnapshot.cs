@@ -118,6 +118,43 @@ namespace Mda.Core.Migrations
                     b.ToTable("CharacterReplies");
                 });
 
+            modelBuilder.Entity("Mda.Core.PostClipping", b =>
+                {
+                    b.Property<string>("PostSlug")
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset?>("RevealedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("PostSlug");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("PostClippings");
+                });
+
             modelBuilder.Entity("Mda.Core.PostLike", b =>
                 {
                     b.Property<string>("PostSlug")
@@ -141,9 +178,6 @@ namespace Mda.Core.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("integer");
 
-                    b.Property<string>("ClippingText")
-                        .HasColumnType("text");
-
                     b.Property<DateTimeOffset?>("LikedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -161,9 +195,6 @@ namespace Mda.Core.Migrations
 
                     b.Property<string>("ReplyText")
                         .HasColumnType("text");
-
-                    b.Property<DateTimeOffset?>("RevealedAt")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("ThreadText")
                         .IsRequired()
@@ -206,6 +237,17 @@ namespace Mda.Core.Migrations
                         .IsRequired();
 
                     b.Navigation("Author");
+                });
+
+            modelBuilder.Entity("Mda.Core.PostClipping", b =>
+                {
+                    b.HasOne("Mda.Core.CharacterPost", "Post")
+                        .WithOne()
+                        .HasForeignKey("Mda.Core.PostClipping", "PostSlug")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Post");
                 });
 
             modelBuilder.Entity("Mda.Core.PostLike", b =>

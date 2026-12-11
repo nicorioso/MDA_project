@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Mda.Core;
 
-// The library story keeps its clipping and the original data used by the migration.
+// The library story preserves the original data used by prior migrations.
 public sealed class Story
 {
     public const int FirstStory = 1;
@@ -19,8 +19,6 @@ public sealed class Story
     public DateTime? ReplyNarrativeAt { get; private set; }
     public DateTimeOffset? ReplyPublishedAt { get; private set; }
     public DateTimeOffset? LikedAt { get; private set; }
-    public string? ClippingText { get; private set; }
-    public DateTimeOffset? RevealedAt { get; private set; }
 
     private Story() { }
 
@@ -31,22 +29,6 @@ public sealed class Story
         NarrativeAt = October(narrativeAt);
         PublishedAt = now;
     }
-
-    public void SaveClipping(string text)
-    {
-        Require(RevealedAt is null, "El recorte ya está habilitado.");
-        ClippingText = RequiredText(text, 5000);
-    }
-
-    public void Reveal(CharacterReply? reply, DateTimeOffset now)
-    {
-        Require(reply is not null && ClippingText is not null, "Publica la respuesta y guarda el borrador del recorte primero.");
-        RevealedAt ??= now;
-    }
-
-    public ClippingView? ToPublicClipping(CharacterReply? reply) => RevealedAt.HasValue && reply is not null
-        ? new(ClippingTitle, ClippingText!, DateOnly.FromDateTime(reply.NarrativeAt))
-        : null;
 
     internal static DateTime October(DateTime date)
     {
@@ -69,14 +51,15 @@ public sealed class Story
 
 public sealed class StoryRuleException(string message) : Exception(message);
 
-public sealed record ThreadView(string Slug, CharacterView Author, string Text, DateTime NarrativeAt, IReadOnlyList<CharacterView> Likes, IReadOnlyList<ReplyView> Replies)
+public sealed record ThreadView(string Slug, CharacterView Author, string Text, DateTime NarrativeAt, IReadOnlyList<CharacterView> Likes, IReadOnlyList<ReplyView> Replies, ClippingLink? Clipping)
 {
     public int LikeCount => Likes.Count;
     public CharacterView? LikedBy => Likes.FirstOrDefault();
     public ReplyView? Reply => Replies.FirstOrDefault();
 }
-public sealed record ReplyView(Guid Id, CharacterView Author, string Text, DateTime NarrativeAt, string? ClippingSlug);
-public sealed record ClippingView(string Title, string Text, DateOnly NarrativeDate);
+public sealed record ReplyView(Guid Id, CharacterView Author, string Text, DateTime NarrativeAt, string? ClippingSlug, string? ClippingTitle);
+public sealed record ClippingLink(string Slug, string Title);
+public sealed record ClippingView(string Title, string Text, DateOnly NarrativeDate, string PostSlug);
 
 public sealed class StoryDb(DbContextOptions<StoryDb> options) : DbContext(options)
 {
@@ -87,6 +70,10 @@ public sealed class StoryDb(DbContextOptions<StoryDb> options) : DbContext(optio
 
     public DbSet<CharacterReply> CharacterReplies => Set<CharacterReply>();
     public DbSet<PostLike> PostLikes => Set<PostLike>();
+    public DbSet<PostClipping> PostClippings => Set<PostClipping>();
+
+    public IQueryable<PostClipping> RevealedClippings =>
+        PostClippings.AsNoTracking().Where(clipping => clipping.RevealedAt != null);
 
     public IQueryable<CharacterPost> Threads => CharacterPosts.AsNoTracking()
         .Include(post => post.Author)
@@ -126,6 +113,15 @@ public sealed class StoryDb(DbContextOptions<StoryDb> options) : DbContext(optio
         like.HasOne<CharacterPost>().WithMany(item => item.Likes).HasForeignKey(item => item.PostSlug);
         like.HasOne(item => item.Character).WithMany().HasForeignKey(item => item.CharacterId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        var clipping = model.Entity<PostClipping>();
+        clipping.HasKey(item => item.PostSlug);
+        clipping.HasOne(item => item.Post).WithOne().HasForeignKey<PostClipping>(item => item.PostSlug);
+        clipping.HasIndex(item => item.Slug).IsUnique();
+        clipping.Property(item => item.Slug).HasMaxLength(32);
+        clipping.Property(item => item.Title).HasMaxLength(PostClipping.TitleLimit);
+        clipping.Property(item => item.Text).HasMaxLength(PostClipping.TextLimit);
+        clipping.Property(item => item.Version).IsRowVersion();
 
         var story = model.Entity<Story>();
         story.Property(item => item.Id).ValueGeneratedNever();

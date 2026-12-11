@@ -95,7 +95,7 @@ public sealed class PostInteractionsModel(StoryDb db, IConfiguration configurati
         var post = await db.Threads.SingleOrDefaultAsync(item => item.Slug == slug, ct);
         if (post is null) return null;
 
-        Thread = post.ToPublicThread(clippingRevealed: false);
+        Thread = post.ToPublicThread(clipping: null);
         Characters = await db.Characters.AsNoTracking().OrderBy(person => person.Name)
             .ThenBy(person => person.Id).ToListAsync(ct);
         return post;

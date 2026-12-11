@@ -16,6 +16,9 @@ export default async function ThreadPage({ params }: { params: Promise<{ slug: s
             <span key={character.id}> · <CharacterLink character={character} /></span>
           ))}
         </p>
+        {thread.clipping && (
+          <p><Link href={`/recortes/${thread.clipping.slug}`}>{thread.clipping.title}</Link></p>
+        )}
       </Post>
       {thread.replies.length > 0 && (
         <>
@@ -23,7 +26,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ slug: s
           {thread.replies.map(reply => (
             <Post key={reply.id} {...reply}>
               {reply.clippingSlug && (
-                <p><Link href={`/recortes/${reply.clippingSlug}`}>Recorte del jueves</Link></p>
+                <p><Link href={`/recortes/${reply.clippingSlug}`}>{reply.clippingTitle}</Link></p>
               )}
             </Post>
           ))}

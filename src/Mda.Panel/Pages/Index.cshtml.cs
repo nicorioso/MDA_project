@@ -16,9 +16,24 @@ public sealed class IndexModel(StoryDb db, IConfiguration configuration) : PageM
 
     public IReadOnlyList<Publication> Publications { get; private set; } = [];
     public IReadOnlyList<Character> Characters { get; private set; } = [];
+    public Publication? SelectedPublication { get; private set; }
+    public PostClipping? Clipping { get; private set; }
     public bool HasClippingReply { get; private set; }
 
-    public async Task OnGetAsync(CancellationToken ct) => await LoadAsync(ct);
+    [TempData]
+    public string? ClippingMessage { get; set; }
+
+    public async Task<IActionResult> OnGetAsync(string? postSlug, CancellationToken ct)
+    {
+        if (!string.Equals(RouteData.Values["section"] as string, "recortes", StringComparison.OrdinalIgnoreCase))
+        {
+            await LoadAsync(ct);
+            return Page();
+        }
+
+        await LoadClippingsAsync(postSlug, ct);
+        return postSlug is not null && SelectedPublication is null ? NotFound() : Page();
+    }
 
     public async Task<IActionResult> OnPostPublishAsync(string? character, string? text, DateTime narrativeAt, CancellationToken ct)
     {
@@ -42,13 +57,50 @@ public sealed class IndexModel(StoryDb db, IConfiguration configuration) : PageM
         return result;
     }
 
-    public Task<IActionResult> OnPostSaveClippingAsync(string? text, CancellationToken ct) =>
-        EditAsync(story => Required(story).SaveClipping(text ?? ""), ct);
+    public Task<IActionResult> OnPostSaveClippingAsync(string? postSlug, string? title, string? text, CancellationToken ct) =>
+        EditClippingAsync(postSlug, () =>
+        {
+            if (Clipping is null)
+                db.PostClippings.Add(new PostClipping(SelectedPublication!.Slug, title ?? "", text ?? ""));
+            else
+                Clipping.SaveDraft(title ?? "", text ?? "");
+        }, "Borrador guardado.", ct);
 
-    public async Task<IActionResult> OnPostRevealAsync(CancellationToken ct)
+    public Task<IActionResult> OnPostRevealAsync(string? postSlug, CancellationToken ct) =>
+        EditClippingAsync(postSlug, () =>
+        {
+            if (Clipping is null)
+                throw new StoryRuleException("Guarda el borrador primero.");
+
+            Clipping.Reveal(HasClippingReply, DateTimeOffset.UtcNow);
+        }, "Recorte habilitado.", ct);
+
+    private async Task<IActionResult> EditClippingAsync(string? postSlug, Action edit, string message, CancellationToken ct)
     {
-        var post = await db.Threads.SingleOrDefaultAsync(item => item.Slug == Story.Slug, ct);
-        return await EditAsync(story => Required(story).Reveal(post?.ClippingReply, DateTimeOffset.UtcNow), ct);
+        if (string.IsNullOrEmpty(postSlug)) return BadRequest();
+
+        await LoadClippingsAsync(postSlug, ct);
+        if (SelectedPublication is null) return NotFound();
+
+        try
+        {
+            edit();
+            await db.SaveChangesAsync(ct);
+            ClippingMessage = message;
+            return RedirectToPage("/Index", new { section = "recortes", postSlug });
+        }
+        catch (StoryRuleException error)
+        {
+            ModelState.AddModelError("", error.Message);
+        }
+        catch (DbUpdateException error) when (IsConcurrentChange(error))
+        {
+            db.ChangeTracker.Clear();
+            await LoadClippingsAsync(postSlug, ct);
+            ModelState.AddModelError("", "Otro cambio se guardó primero. Revisa el estado e inténtalo de nuevo.");
+        }
+
+        return Page();
     }
 
     public async Task<IActionResult> OnPostLogoutAsync()
@@ -60,23 +112,40 @@ public sealed class IndexModel(StoryDb db, IConfiguration configuration) : PageM
     public Uri PublicThreadUrl(string slug) =>
         new(new Uri(configuration["PublicSiteUrl"] ?? "http://127.0.0.1:5100"), $"/hilos/{slug}");
 
+    public Uri PublicClippingUrl(string slug) =>
+        new(new Uri(configuration["PublicSiteUrl"] ?? "http://127.0.0.1:5100"), $"/recortes/{slug}");
+
     private async Task LoadAsync(CancellationToken ct)
     {
         Current = await db.Stories.SingleOrDefaultAsync(story => story.Id == Story.FirstStory, ct);
         Characters = await db.Characters.AsNoTracking().OrderBy(person => person.Name).ThenBy(person => person.Id).ToListAsync(ct);
-        var publications = await db.CharacterPosts.AsNoTracking()
-            .Select(post => new Publication(post.Slug, post.Author.Name, post.Text, post.NarrativeAt)).ToListAsync(ct);
-        HasClippingReply = await db.CharacterReplies.AnyAsync(reply =>
-            reply.PostSlug == Story.Slug && reply.CharacterId == Character.CharlotteId, ct);
+        await LoadPublicationsAsync(ct);
+    }
 
-        Publications = publications.OrderByDescending(post => post.NarrativeAt)
-            .ThenBy(post => post.Slug, StringComparer.Ordinal).ToArray();
+    private async Task LoadPublicationsAsync(CancellationToken ct)
+    {
+        Publications = await db.CharacterPosts.AsNoTracking()
+            .OrderByDescending(post => post.NarrativeAt).ThenBy(post => post.Slug)
+            .Select(post => new Publication(post.Slug, post.Author.Name, post.Text, post.NarrativeAt)).ToListAsync(ct);
+    }
+
+    private async Task LoadClippingsAsync(string? postSlug, CancellationToken ct)
+    {
+        await LoadPublicationsAsync(ct);
+        SelectedPublication = postSlug is null
+            ? Publications.FirstOrDefault(post => post.Slug == Story.Slug) ?? Publications.FirstOrDefault()
+            : Publications.SingleOrDefault(post => post.Slug == postSlug);
+        if (SelectedPublication is not { } post) return;
+
+        Clipping = await db.PostClippings.SingleOrDefaultAsync(item => item.PostSlug == post.Slug, ct);
+        HasClippingReply = post.Slug == Story.Slug && await db.CharacterReplies.AnyAsync(reply =>
+            reply.PostSlug == post.Slug && reply.CharacterId == Character.CharlotteId, ct);
     }
 
     public sealed record Publication(string Slug, string Author, string Text, DateTime NarrativeAt);
 
-    private static Story Required(Story? story) =>
-        story ?? throw new StoryRuleException("Publica el hilo primero.");
+    private static bool IsConcurrentChange(DbUpdateException error) => error is DbUpdateConcurrencyException ||
+        error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
     private async Task<IActionResult> EditAsync(Action<Story?> edit, CancellationToken ct)
     {
@@ -93,8 +162,7 @@ public sealed class IndexModel(StoryDb db, IConfiguration configuration) : PageM
         {
             ModelState.AddModelError("", error.Message);
         }
-        catch (DbUpdateException error) when (error is DbUpdateConcurrencyException ||
-            error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException error) when (IsConcurrentChange(error))
         {
             db.ChangeTracker.Clear();
             await LoadAsync(ct);

@@ -54,15 +54,17 @@ public sealed class CharacterPost
     public CharacterReply? ClippingReply => Replies.Where(reply => reply.CharacterId == Character.CharlotteId)
         .OrderBy(reply => reply.PublishedAt).ThenBy(reply => reply.Id).FirstOrDefault();
 
-    public ThreadView ToPublicThread(bool clippingRevealed)
+    public ThreadView ToPublicThread(ClippingLink? clipping)
     {
-        var clippingReply = clippingRevealed && Slug == Story.Slug ? ClippingReply : null;
+        var clippingReply = clipping is not null && Slug == Story.Slug ? ClippingReply : null;
         return new(Slug, Author.ToPublic(), Text, NarrativeAt,
             Likes.OrderBy(like => like.PublishedAt).ThenBy(like => like.CharacterId)
                 .Select(like => like.Character.ToPublic()).ToArray(),
             Replies.OrderBy(reply => reply.NarrativeAt).ThenBy(reply => reply.PublishedAt).ThenBy(reply => reply.Id)
                 .Select(reply => new ReplyView(reply.Id, reply.Author.ToPublic(), reply.Text, reply.NarrativeAt,
-                    reply == clippingReply ? Story.ClippingSlug : null)).ToArray());
+                    reply == clippingReply ? clipping?.Slug : null,
+                    reply == clippingReply ? clipping?.Title : null)).ToArray(),
+            Slug == Story.Slug ? null : clipping);
     }
 }
 

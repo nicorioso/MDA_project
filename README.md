@@ -1,6 +1,6 @@
-# Página MDA · MDA-004.3
+# Página MDA · MDA-004.4
 
-Historia local de Thomas Thompson y Charlotte Collins. El panel privado publica y habilita contenido. La API consulta PostgreSQL y devuelve proyecciones públicas. Next.js presenta el muro, el hilo, los perfiles de personajes y la página del recorte.
+Historia local de Thomas Thompson y Charlotte Collins. El panel privado publica y habilita contenido. La API consulta PostgreSQL y devuelve proyecciones públicas. Next.js presenta el muro, el hilo, los perfiles de personajes y las páginas de recortes.
 
 ## Versiones
 
@@ -77,6 +77,8 @@ GRANT SELECT ON TABLE public."Characters", public."CharacterPosts" TO mda_reader
 GRANT SELECT, INSERT ON TABLE public."CharacterReplies" TO mda_editor;
 GRANT SELECT, INSERT, DELETE ON TABLE public."PostLikes" TO mda_editor;
 GRANT SELECT ON TABLE public."CharacterReplies", public."PostLikes" TO mda_reader;
+GRANT SELECT, INSERT, UPDATE ON TABLE public."PostClippings" TO mda_editor;
+GRANT SELECT ON TABLE public."PostClippings" TO mda_reader;
 \q
 ```
 
@@ -132,18 +134,25 @@ En **Publicaciones**, abre **Gestionar respuestas y Me gusta** en el hilo que qu
 
 La migración `PostInteractions` copia el hilo de la biblioteca, la respuesta original y el Me gusta a las tablas que usa el flujo general. El primer aporte de Charlotte por orden de publicación sigue siendo el que enlaza al recorte cuando se habilita. En una base existente, haz un respaldo antes de migrar y aplica los permisos de las dos tablas nuevas antes de iniciar los servicios. Revertir la migración elimina las interacciones de estas tablas. Para recuperar el estado previo, restaura el respaldo con la versión anterior de la aplicación. Conserva además un respaldo del estado actual si ya registraste interacciones nuevas.
 
+## Gestionar recortes
+
+Abre **Recortes**, selecciona una publicación y pulsa **Abrir publicación**. Revisa el hilo asociado, ingresa el título y el texto y pulsa **Guardar borrador**. Puedes editar el borrador sin cambiar la ruta que se asignó al primer guardado. Cada publicación admite un recorte.
+
+Pulsa **Habilitar recorte guardado** para publicar la versión almacenada. El enlace aparece en el hilo asociado y la página del recorte permite regresar a ese hilo. Biblioteca conserva la ruta `/recortes/recorte-del-jueves`, la fecha narrativa de la respuesta y el enlace en la primera respuesta publicada por Charlotte. Su borrador requiere esa respuesta para habilitarse.
+
+La migración `PostClippings` traslada el recorte de Biblioteca con su texto y estado. Para una base existente de MDA-004.3, respalda la base, aplica la migración con el rol administrador y concede los permisos de `PostClippings` antes de iniciar los servicios. Para volver a MDA-004.3 conservando los datos, restaura el respaldo correspondiente. La migración inversa recupera el texto y la fecha de habilitación de Biblioteca en el esquema anterior y elimina los demás recortes.
+
 ## Verificar la historia
 
-1. En el panel, inicia sesión, selecciona a Thomas y publica el hilo con la fecha narrativa de octubre de 2007. Abre **Gestionar respuestas y Me gusta** y selecciona a Charlotte para publicar la respuesta y añadir el «Me gusta».
-2. En una sesión anónima, abre el muro, entra al hilo y visita ambos perfiles. Comprueba que la fecha visible corresponde a 2007. Desde esa sesión, el panel debe solicitar autenticación.
-3. En el panel, abre **Recortes** y selecciona **Guardar borrador**. Confirma que el estado es **Borrador**. Deja la respuesta publicada. El hilo debe mostrar la respuesta de Charlotte sin enlace, y las dos consultas directas deben devolver 404.
+1. Inicia sesión, publica un hilo como Thomas para Biblioteca y, desde **Gestionar respuestas y Me gusta**, agrega la respuesta y el Me gusta de Charlotte. Publica otro hilo para probar un recorte independiente.
+2. En **Recortes**, selecciona el otro hilo, crea un borrador y vuelve a guardarlo con un título distinto. Confirma el estado **Borrador** y que la ruta asignada sigue igual. Usa el último segmento de esa ruta en las consultas.
 
    ```bash
-   curl -i http://127.0.0.1:5101/clippings/recorte-del-jueves
-   curl -i http://127.0.0.1:5100/recortes/recorte-del-jueves
+   curl -i "http://127.0.0.1:5101/clippings/$recorte_slug"
+   curl -i "http://127.0.0.1:5100/recortes/$recorte_slug"
    ```
 
-4. En **Visibilidad pública**, selecciona **Habilitar recorte guardado** y confirma que el estado cambia a **Habilitado**. Vuelve a solicitar el hilo público sin recompilar ni reiniciar los procesos. Sigue el enlace «Recorte del jueves» y repite ambas consultas. Deben devolver 200.
-5. Revisa las tres vistas del panel a 1280 px y 390 px. Usa Tab para comprobar el foco visible y el enlace **Ir al contenido**. Prueba los errores de los campos en **Personajes**. En el sitio público móvil, accede a los perfiles desde el encabezado **Personajes**.
+3. Confirma que ambas consultas devuelven 404 y que el hilo sigue visible sin el enlace ni el título o cuerpo del borrador en su respuesta pública. Verifica que una sesión anónima que intente abrir **Recortes** sea remitida al inicio de sesión.
+4. En el panel, pulsa **Habilitar recorte guardado**. Confirma el estado **Habilitado** y repite las consultas con los mismos procesos en ejecución. Deben devolver 200. Comprueba que el enlace nuevo aparece en el hilo asociado y que el enlace de Biblioteca sigue apuntando a su recorte.
 
 La fecha narrativa se almacena como hora del cómic sin zona horaria. Las operaciones editoriales registran sus instantes reales en UTC. Una solicitud nueva al sitio consulta la API sin reutilizar respuestas anteriores.

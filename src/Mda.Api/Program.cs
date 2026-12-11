@@ -15,8 +15,10 @@ app.Use(async (context, next) =>
 app.MapGet("/wall", async (StoryDb db, CancellationToken ct) =>
 {
     var posts = await db.Threads.ToListAsync(ct);
-    var clippingRevealed = (await ReadStory(db, ct))?.RevealedAt is not null;
-    return posts.Select(post => post.ToPublicThread(clippingRevealed))
+    var clippings = await db.RevealedClippings
+        .Select(item => new { item.PostSlug, Link = new ClippingLink(item.Slug, item.Title) })
+        .ToDictionaryAsync(item => item.PostSlug, item => item.Link, ct);
+    return posts.Select(post => post.ToPublicThread(clippings.GetValueOrDefault(post.Slug)))
         .OrderByDescending(item => item.NarrativeAt)
         .ThenBy(item => item.Slug, StringComparer.Ordinal).ToArray();
 });
@@ -25,8 +27,9 @@ app.MapGet("/threads/{slug}", async (string slug, StoryDb db, CancellationToken 
     var post = await db.Threads.SingleOrDefaultAsync(item => item.Slug == slug, ct);
     if (post is null) return Results.NotFound();
 
-    var clippingRevealed = slug == Story.Slug && (await ReadStory(db, ct))?.RevealedAt is not null;
-    return Results.Ok(post.ToPublicThread(clippingRevealed));
+    var clipping = await db.RevealedClippings.Where(item => item.PostSlug == slug)
+        .Select(item => new ClippingLink(item.Slug, item.Title)).SingleOrDefaultAsync(ct);
+    return Results.Ok(post.ToPublicThread(clipping));
 });
 app.MapGet("/characters", async (StoryDb db, CancellationToken ct) =>
     await db.Characters.OrderBy(person => person.Id == Character.ThomasId ? 0 :
@@ -40,14 +43,22 @@ app.MapGet("/characters/{id}", async (string id, StoryDb db, CancellationToken c
 });
 app.MapGet("/clippings/{slug}", async (string slug, StoryDb db, CancellationToken ct) =>
 {
-    var story = slug == Story.ClippingSlug ? await ReadStory(db, ct) : null;
-    if (story?.RevealedAt is null) return Results.NotFound();
+    var clipping = await db.RevealedClippings.Where(item => item.Slug == slug)
+        .Select(item => new { item.Title, item.Text, item.PostSlug, item.Post.NarrativeAt })
+        .SingleOrDefaultAsync(ct);
+    if (clipping is null) return Results.NotFound();
 
-    var post = await db.Threads.SingleAsync(item => item.Slug == Story.Slug, ct);
-    var clipping = story.ToPublicClipping(post.ClippingReply);
-    return clipping is null ? Results.NotFound() : Results.Ok(clipping);
+    var date = clipping.NarrativeAt;
+    if (clipping.PostSlug == Story.Slug)
+    {
+        var replyDate = await db.CharacterReplies
+            .Where(reply => reply.PostSlug == Story.Slug && reply.CharacterId == Character.CharlotteId)
+            .OrderBy(reply => reply.PublishedAt).ThenBy(reply => reply.Id)
+            .Select(reply => (DateTime?)reply.NarrativeAt).FirstOrDefaultAsync(ct);
+        if (replyDate is null) return Results.NotFound();
+        date = replyDate.Value;
+    }
+
+    return Results.Ok(new ClippingView(clipping.Title, clipping.Text, DateOnly.FromDateTime(date), clipping.PostSlug));
 });
 app.Run();
-
-static Task<Story?> ReadStory(StoryDb db, CancellationToken ct) =>
-    db.Stories.AsNoTracking().SingleOrDefaultAsync(story => story.Id == Story.FirstStory, ct);
