@@ -1,4 +1,4 @@
-# Página MDA · MDA-004.4
+# Página MDA · MDA-004.5
 
 Historia local de Thomas Thompson y Charlotte Collins. El panel privado publica y habilita contenido. La API consulta PostgreSQL y devuelve proyecciones públicas. Next.js presenta el muro, el hilo, los perfiles de personajes y las páginas de recortes.
 
@@ -73,6 +73,8 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public."Stories" TO mda_editor;
 GRANT SELECT ON TABLE public."Stories" TO mda_reader;
 GRANT SELECT, INSERT, UPDATE ON TABLE public."Characters" TO mda_editor;
 GRANT SELECT, INSERT ON TABLE public."CharacterPosts" TO mda_editor;
+GRANT UPDATE ("CharacterId", "NarrativeAt", "Text", "PublishedAt")
+    ON TABLE public."CharacterPosts" TO mda_editor;
 GRANT SELECT ON TABLE public."Characters", public."CharacterPosts" TO mda_reader;
 GRANT SELECT, INSERT ON TABLE public."CharacterReplies" TO mda_editor;
 GRANT SELECT, INSERT, DELETE ON TABLE public."PostLikes" TO mda_editor;
@@ -124,9 +126,15 @@ El inicio de sesión del panel está en `http://127.0.0.1:5102/Login`. El sitio 
 
 En el panel, abre **Personajes**. Usa **Crear personaje** para agregar un perfil o **Editar** junto al nombre del perfil que quieres cambiar. Cada perfil tiene una ruta pública estable que puedes consultar debajo del formulario. El nombre visible admite hasta 80 caracteres y la biografía hasta 500.
 
-Para publicar como un personaje nuevo, abre **Publicaciones**, selecciónalo en **Nueva publicación** y elige una fecha narrativa de octubre de 2007. Al guardar, el panel confirma la publicación, enlaza a su hilo público y actualiza el listado editorial. El listado y el muro muestran primero las publicaciones con fecha narrativa más reciente. El muro también enlaza al perfil del autor.
-
 Para una base existente de MDA-003, aplica la migración con el administrador y ejecuta los permisos de las tablas nuevas antes de iniciar la API y el panel. La migración incorpora a Thomas y Charlotte con sus identificadores históricos. Sus biografías quedan vacías hasta que se editen desde el panel.
+
+## Gestionar publicaciones
+
+En **Publicaciones**, elige el personaje, asigna una fecha narrativa de octubre de 2007 y escribe el texto. Pulsa **Guardar borrador**. El listado muestra el estado **Borrador** y permite volver a editar los tres campos. Pulsa **Publicar** para hacer pública la versión guardada. El panel confirma la acción y enlaza al hilo. El muro y el listado se ordenan por fecha narrativa, y la fecha real de publicación se guarda en UTC.
+
+Usa **Corregir texto** para editar un hilo publicado. Conserva su URL, personaje, fechas e interacciones. Los hilos nuevos reciben una ruta estable al guardar el borrador. El hilo histórico de Biblioteca conserva su ruta y las reglas de su recorte.
+
+Para actualizar desde MDA-004.4, respalda la base, aplica la migración `PostDrafts` con el rol administrador y concede al editor el permiso `UPDATE` de `CharacterPosts` indicado arriba. La migración conserva las fechas de publicación existentes y permite guardar borradores sin fecha real de publicación. La reversión se detiene si hay borradores. Para volver a MDA-004.4 con el estado anterior a la migración, restaura el respaldo correspondiente.
 
 ## Gestionar respuestas y Me gusta
 
@@ -144,8 +152,8 @@ La migración `PostClippings` traslada el recorte de Biblioteca con su texto y e
 
 ## Verificar la historia
 
-1. Inicia sesión, publica un hilo como Thomas para Biblioteca y, desde **Gestionar respuestas y Me gusta**, agrega la respuesta y el Me gusta de Charlotte. Publica otro hilo para probar un recorte independiente.
-2. En **Recortes**, selecciona el otro hilo, crea un borrador y vuelve a guardarlo con un título distinto. Confirma el estado **Borrador** y que la ruta asignada sigue igual. Usa el último segmento de esa ruta en las consultas.
+1. Inicia sesión, guarda un borrador y cambia su personaje, fecha narrativa y texto. Comprueba que su ruta devuelve 404 en la API y en el sitio. Publícalo y verifica que su ruta devuelve 200 y que el hilo aparece en su posición narrativa. Desde **Gestionar respuestas y Me gusta**, agrega una respuesta y un Me gusta para probar las interacciones.
+2. En **Recortes**, selecciona el hilo publicado, crea un borrador y vuelve a guardarlo con un título distinto. Confirma el estado **Borrador** y que la ruta asignada sigue igual. Usa el último segmento de esa ruta en las consultas.
 
    ```bash
    curl -i "http://127.0.0.1:5101/clippings/$recorte_slug"
@@ -153,6 +161,6 @@ La migración `PostClippings` traslada el recorte de Biblioteca con su texto y e
    ```
 
 3. Confirma que ambas consultas devuelven 404 y que el hilo sigue visible sin el enlace ni el título o cuerpo del borrador en su respuesta pública. Verifica que una sesión anónima que intente abrir **Recortes** sea remitida al inicio de sesión.
-4. En el panel, pulsa **Habilitar recorte guardado**. Confirma el estado **Habilitado** y repite las consultas con los mismos procesos en ejecución. Deben devolver 200. Comprueba que el enlace nuevo aparece en el hilo asociado y que el enlace de Biblioteca sigue apuntando a su recorte.
+4. En el panel, pulsa **Habilitar recorte guardado**. Confirma el estado **Habilitado** y repite las consultas con los mismos procesos en ejecución. Deben devolver 200. Comprueba que el enlace nuevo aparece en el hilo asociado y, si la base contiene Biblioteca, que su enlace sigue apuntando al recorte histórico.
 
 La fecha narrativa se almacena como hora del cómic sin zona horaria. Las operaciones editoriales registran sus instantes reales en UTC. Una solicitud nueva al sitio consulta la API sin reutilizar respuestas anteriores.

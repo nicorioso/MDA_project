@@ -18,48 +18,79 @@
 }
 else
 {
-    var isPublishError = HttpMethods.IsPost(Request.Method) && Request.Query["handler"] == "Publish";
-    var selectedCharacter = isPublishError ? Request.Form["character"].ToString() : "";
-    var narrativeAt = isPublishError ? Request.Form["narrativeAt"].ToString() : "2007-10-18T16:42";
-    var publicationText = isPublishError ? Request.Form["text"].ToString()
-        : Model.Current is null ? "¿Alguien se apunta a pasar por la biblioteca?" : "";
+    var editing = Model.Editing;
+    var isPublished = editing?.PublishedAt is not null;
+    var saveError = HttpMethods.IsPost(Request.Method) &&
+        (Request.Query["handler"] == "SaveDraft" || Request.Query["handler"] == "EditText");
+    var selectedCharacter = saveError ? Request.Form["character"].ToString() : editing?.CharacterId;
+    var narrativeAt = saveError ? Request.Form["narrativeAt"].ToString()
+        : editing?.NarrativeAt.ToString("yyyy-MM-ddTHH:mm") ?? "2007-10-18T16:42";
+    var publicationText = saveError ? Request.Form["text"].ToString() : editing?.Text;
 
+    @if (Model.PublicationMessage is { } message)
+    {
+        <p class="feedback success" role="status">@message</p>
+    }
     @if (Model.PublishedSlug is { } publishedSlug)
     {
         <p class="feedback success" role="status">
-            <strong>Publicación guardada.</strong>
+            <strong>Hilo publicado.</strong>
             <a href="@Model.PublicThreadUrl(publishedSlug)">Ver en el sitio público</a>
         </p>
     }
     <div class="columns">
         <section class="card" aria-labelledby="new-publication">
-            <h2 id="new-publication">Nueva publicación</h2>
-            <form class="editor-form" method="post" asp-page-handler="Publish">
-                <div class="field">
-                    <label for="character">Personaje</label>
-                    <select id="character" name="character" required>
-                        <option value="">Selecciona un personaje</option>
-                        @foreach (var character in Model.Characters)
-                        {
-                            <option value="@character.Id" selected="@(character.Id == selectedCharacter)">@character.Name</option>
-                        }
-                    </select>
-                </div>
-                <div class="field">
-                    <label for="narrative-at">Fecha narrativa</label>
-                    <input id="narrative-at" type="datetime-local" name="narrativeAt" value="@narrativeAt"
-                           min="2007-10-01T00:00" max="2007-10-31T23:59" required aria-describedby="narrative-help">
-                    <small id="narrative-help">Octubre de 2007</small>
-                </div>
+            <h2 id="new-publication">@(editing is null ? "Nueva publicación" : isPublished ? "Corregir publicación" : "Editar borrador")</h2>
+            @if (editing is not null)
+            {
+                <a asp-page="/Index" asp-route-section="">Nueva publicación</a>
+            }
+            <form class="editor-form" method="post" asp-page-handler="@(isPublished ? "EditText" : "SaveDraft")">
+                @if (editing is not null)
+                {
+                    <input type="hidden" name="postSlug" value="@editing.Slug">
+                }
+                @if (isPublished)
+                {
+                    <p>@editing!.Author.Name · @editing.NarrativeAt.ToString("dd/MM/yyyy · HH:mm")</p>
+                }
+                else
+                {
+                    <div class="field">
+                        <label for="character">Personaje</label>
+                        <select id="character" name="character" required>
+                            <option value="">Selecciona un personaje</option>
+                            @foreach (var character in Model.Characters)
+                            {
+                                <option value="@character.Id" selected="@(character.Id == selectedCharacter)">@character.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="narrative-at">Fecha narrativa</label>
+                        <input id="narrative-at" type="datetime-local" name="narrativeAt" value="@narrativeAt"
+                               min="2007-10-01T00:00" max="2007-10-31T23:59" required aria-describedby="narrative-help">
+                        <small id="narrative-help">Octubre de 2007</small>
+                    </div>
+                }
                 <div class="field">
                     <label for="publication-text">Texto de la publicación</label>
                     <textarea id="publication-text" name="text" maxlength="1000" required>@publicationText</textarea>
                 </div>
-                <button class="button primary">Publicar</button>
+                <button class="button @(isPublished ? "primary" : "")">@(isPublished ? "Guardar corrección" : "Guardar borrador")</button>
             </form>
+            @if (editing is not null && !isPublished)
+            {
+                <p class="muted">Ruta asignada <code>/hilos/@editing.Slug</code></p>
+                <form method="post" asp-page-handler="Publish">
+                    <input type="hidden" name="postSlug" value="@editing.Slug">
+                    <button class="button primary">Publicar</button>
+                    <small>Se publicará la versión guardada.</small>
+                </form>
+            }
         </section>
         <section class="card" aria-labelledby="publications-title">
-            <h2 id="publications-title">Publicaciones del muro</h2>
+            <h2 id="publications-title">Listado editorial</h2>
             @if (Model.Publications.Count == 0)
             {
                 <p class="muted">Todavía no hay publicaciones.</p>
@@ -74,10 +105,15 @@ else
                                 <strong>@publication.Author</strong>
                                 <time datetime="@publication.NarrativeAt.ToString("s")">@publication.NarrativeAt.ToString("dd/MM/yyyy · HH:mm")</time>
                             </div>
+                            <span class="status @(publication.PublishedAt.HasValue ? "enabled" : "draft")">@(publication.PublishedAt.HasValue ? "Publicado" : "Borrador")</span>
                             <p class="prose">@publication.Text</p>
                             <div class="publication-links">
-                                <a asp-page="/PostInteractions" asp-route-slug="@publication.Slug">Gestionar respuestas y Me gusta</a>
-                                <a href="@Model.PublicThreadUrl(publication.Slug)">Ver publicación de @publication.Author</a>
+                                <a asp-page="/Index" asp-route-edit="@publication.Slug">@(publication.PublishedAt.HasValue ? "Corregir texto" : "Editar borrador")</a>
+                                @if (publication.PublishedAt.HasValue)
+                                {
+                                    <a asp-page="/PostInteractions" asp-route-slug="@publication.Slug">Gestionar respuestas y Me gusta</a>
+                                    <a href="@Model.PublicThreadUrl(publication.Slug)">Ver publicación de @publication.Author</a>
+                                }
                             </div>
                         </li>
                     }

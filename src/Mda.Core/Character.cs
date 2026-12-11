@@ -35,21 +35,32 @@ public sealed class CharacterPost
     public Character Author { get; private set; } = null!;
     public string Text { get; private set; } = "";
     public DateTime NarrativeAt { get; private set; }
-    public DateTimeOffset PublishedAt { get; private set; }
+    public DateTimeOffset? PublishedAt { get; private set; }
+    public uint Version { get; private set; }
 
     public ICollection<CharacterReply> Replies { get; } = new List<CharacterReply>();
     public ICollection<PostLike> Likes { get; } = new List<PostLike>();
 
     private CharacterPost() { }
 
-    public CharacterPost(string characterId, string text, DateTime narrativeAt, DateTimeOffset now, string? slug = null)
+    public CharacterPost(string characterId, string text, DateTime narrativeAt)
     {
-        Slug = slug ?? Guid.NewGuid().ToString("N");
-        CharacterId = characterId;
-        Text = Story.RequiredText(text, 1000);
-        NarrativeAt = Story.October(narrativeAt);
-        PublishedAt = now;
+        Slug = Guid.NewGuid().ToString("N");
+        EditDraft(characterId, text, narrativeAt);
     }
+
+    public void EditDraft(string characterId, string text, DateTime narrativeAt)
+    {
+        if (PublishedAt is not null)
+            throw new StoryRuleException("Solo puedes corregir el texto de una publicación.");
+
+        var date = Story.October(narrativeAt);
+        EditText(text);
+        CharacterId = characterId;
+        NarrativeAt = date;
+    }
+
+    public void EditText(string text) => Text = Story.RequiredText(text, 1000);
 
     public CharacterReply? ClippingReply => Replies.Where(reply => reply.CharacterId == Character.CharlotteId)
         .OrderBy(reply => reply.PublishedAt).ThenBy(reply => reply.Id).FirstOrDefault();

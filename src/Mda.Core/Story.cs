@@ -73,9 +73,11 @@ public sealed class StoryDb(DbContextOptions<StoryDb> options) : DbContext(optio
     public DbSet<PostClipping> PostClippings => Set<PostClipping>();
 
     public IQueryable<PostClipping> RevealedClippings =>
-        PostClippings.AsNoTracking().Where(clipping => clipping.RevealedAt != null);
+        PostClippings.AsNoTracking().Where(clipping => clipping.RevealedAt != null && clipping.Post.PublishedAt != null);
 
-    public IQueryable<CharacterPost> Threads => CharacterPosts.AsNoTracking()
+    public IQueryable<CharacterPost> PublishedPosts => CharacterPosts.Where(post => post.PublishedAt != null);
+
+    public IQueryable<CharacterPost> Threads => PublishedPosts.AsNoTracking()
         .Include(post => post.Author)
         .Include(post => post.Replies).ThenInclude(reply => reply.Author)
         .Include(post => post.Likes).ThenInclude(like => like.Character)
@@ -96,6 +98,7 @@ public sealed class StoryDb(DbContextOptions<StoryDb> options) : DbContext(optio
         post.Ignore(item => item.ClippingReply);
         post.Property(item => item.Slug).HasMaxLength(32).ValueGeneratedNever();
         post.Property(item => item.Text).HasMaxLength(1000);
+        post.Property(item => item.Version).IsRowVersion();
         post.Property(item => item.NarrativeAt).HasColumnType("timestamp without time zone");
         post.HasOne(item => item.Author).WithMany().HasForeignKey(item => item.CharacterId)
             .OnDelete(DeleteBehavior.Restrict);
